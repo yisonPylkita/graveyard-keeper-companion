@@ -62,6 +62,10 @@ Default relative weights:
 
 The engine accepts editable weights. The current simplified UI uses the defaults and does not present them as coin prices or verified ingredient costs. Real limited stock is modelled separately in simulation resources.
 
+## Injection availability in the simple UI
+
+The simplified page disables injections by default. It supplies injection stock only when the user enables the master injection switch and leaves the individual type checked. This keeps the default plan limited to organ removal for early-game players. The engine itself remains unaware of UI defaults; it simply receives zero or non-zero stock.
+
 ## Quick mode and important organs
 
 Quick mode receives aggregate signed red/white counts. The six standard parts are known, and the heart/brain/intestines contribution is retained as an unresolved balance that cannot be selectively enhanced or extracted. This avoids inventing organ values.

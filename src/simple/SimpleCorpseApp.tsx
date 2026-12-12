@@ -27,6 +27,7 @@ interface CorpseInput {
 
 interface SimpleSettings {
   capacity: Capacity
+  injectionsEnabled: boolean
   available: Record<InjectionId, boolean>
   useEnhancements: boolean
   sinShards: number
@@ -48,6 +49,7 @@ const DEFAULT_INPUT: CorpseInput = {
 
 const DEFAULT_SETTINGS: SimpleSettings = {
   capacity: 12,
+  injectionsEnabled: false,
   available: Object.fromEntries(INJECTIONS.map((injection) => [injection.id, true])) as Record<
     InjectionId,
     boolean
@@ -84,6 +86,7 @@ function sanitizeSettings(value: unknown): SimpleSettings {
   const capacity = raw.capacity === 16 || raw.capacity === 26 ? raw.capacity : 12
   return {
     capacity,
+    injectionsEnabled: raw.injectionsEnabled === true,
     available: Object.fromEntries(
       INJECTIONS.map((injection) => [
         injection.id,
@@ -117,7 +120,10 @@ interface PlanComputation {
 
 function computePlan(input: CorpseInput, settings: SimpleSettings): PlanComputation {
   const stock = Object.fromEntries(
-    INJECTIONS.map((injection) => [injection.id, settings.available[injection.id] ? 5 : 0]),
+    INJECTIONS.map((injection) => [
+      injection.id,
+      settings.injectionsEnabled && settings.available[injection.id] ? 5 : 0,
+    ]),
   ) as Record<InjectionId, number>
   const prep = createQuickPreparation({
     signedRed: input.red,
@@ -149,7 +155,7 @@ function computePlan(input: CorpseInput, settings: SimpleSettings): PlanComputat
         allowExtractions: true,
         allowInsertions: settings.useEnhancements,
         allowEnhancements: settings.useEnhancements,
-        allowGold: settings.available.gold,
+        allowGold: settings.injectionsEnabled && settings.available.gold,
         requireResurrectionEligibility: false,
         preferFewestActions: false,
         betterSaveSoul: settings.useEnhancements,
@@ -371,39 +377,58 @@ function SettingsDialog({
 
           <div className="settings-section">
             <span className="field-label">Procedures I have available</span>
-            <div className="settings-checks">
-              {INJECTIONS.map((injection) => (
-                <label className="check-row" key={injection.id}>
-                  <input
-                    type="checkbox"
-                    checked={settings.available[injection.id]}
-                    onChange={(event) =>
-                      onChange({
-                        ...settings,
-                        available: {
-                          ...settings.available,
-                          [injection.id]: event.target.checked,
-                        },
-                      })
-                    }
-                  />
-                  <span>{injection.name}</span>
-                  <small>
-                    {injection.freshnessEffect === 'restore'
-                      ? 'freshness'
-                      : injection.freshnessEffect === 'preserve'
-                        ? 'stops decay'
-                        : `${injection.red >= 0 ? '+' : ''}${injection.red}R / ${
-                            injection.white >= 0 ? '+' : ''
-                          }${injection.white}W`}
-                  </small>
-                </label>
-              ))}
-            </div>
+            <label className="check-row check-row-wide injection-master">
+              <input
+                type="checkbox"
+                checked={settings.injectionsEnabled}
+                onChange={(event) =>
+                  onChange({ ...settings, injectionsEnabled: event.target.checked })
+                }
+              />
+              <span>Enable injections</span>
+            </label>
             <p className="field-help">
-              Unchecked procedures are never recommended. Available injections are treated as
-              single-use stock.
+              {settings.injectionsEnabled
+                ? 'Injection types are enabled. Uncheck any you do not have yet.'
+                : 'Off by default. The plan uses only organ removal. Turn this on to include embalming injections.'}
             </p>
+            {settings.injectionsEnabled ? (
+              <>
+                <div className="settings-checks">
+                  {INJECTIONS.map((injection) => (
+                    <label className="check-row" key={injection.id}>
+                      <input
+                        type="checkbox"
+                        checked={settings.available[injection.id]}
+                        onChange={(event) =>
+                          onChange({
+                            ...settings,
+                            available: {
+                              ...settings.available,
+                              [injection.id]: event.target.checked,
+                            },
+                          })
+                        }
+                      />
+                      <span>{injection.name}</span>
+                      <small>
+                        {injection.freshnessEffect === 'restore'
+                          ? 'freshness'
+                          : injection.freshnessEffect === 'preserve'
+                            ? 'stops decay'
+                            : `${injection.red >= 0 ? '+' : ''}${injection.red}R / ${
+                                injection.white >= 0 ? '+' : ''
+                              }${injection.white}W`}
+                      </small>
+                    </label>
+                  ))}
+                </div>
+                <p className="field-help">
+                  Unchecked injection types are never recommended. Each enabled type is treated as
+                  single-use stock.
+                </p>
+              </>
+            ) : null}
           </div>
 
           <div className="settings-section">
@@ -527,6 +552,9 @@ export function SimpleCorpseApp() {
   const sinShards = plan?.resourceUsage.sinShards ?? 0
   const whiteGain = finalWhite - (plan?.initial.totalWhite ?? current.totalWhite)
   const isUpdating = deferredInput !== input || deferredSettings !== settings
+  const selectedInjectionCount = settings.injectionsEnabled
+    ? INJECTIONS.filter((injection) => settings.available[injection.id]).length
+    : 0
   const planStatus = plan
     ? plan.steps.length === 0
       ? 'Already prepared'
@@ -534,6 +562,11 @@ export function SimpleCorpseApp() {
         ? 'Optimal plan'
         : 'Best plan found'
     : 'No plan available'
+  const planModeText = !settings.injectionsEnabled
+    ? 'Organ removal only. Enable injections in settings for a stronger plan.'
+    : selectedInjectionCount === 0
+      ? 'Injection types are enabled, but none are selected. Organ removal only.'
+      : 'Using the injection types you have marked as available.'
 
   const updateInput = (patch: Partial<CorpseInput>) => {
     setInput((previous) => ({ ...previous, ...patch }))
@@ -692,7 +725,7 @@ export function SimpleCorpseApp() {
           <div className="plan-heading">
             <div>
               <h2>Recommended preparation</h2>
-              <p>Follow the steps in this order.</p>
+              <p>{planModeText}</p>
             </div>
             <span className="step-count">
               {steps.length} {steps.length === 1 ? 'step' : 'steps'}

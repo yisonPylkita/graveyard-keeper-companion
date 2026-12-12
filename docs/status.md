@@ -15,10 +15,12 @@ The app is intentionally a single corpse-preparation screen. There are no tabs o
 - Zombie efficiency for the optimized corpse.
 - White skull gain, injection count and Sin Shard count.
 - Copy-to-clipboard preparation plan.
-- Settings dialog for available injection procedures, decoration tier and optional Better Save Soul enhancement.
+- Settings dialog with a master injection switch (off by default), individual injection checkboxes, decoration tier and optional Better Save Soul enhancement.
+- Default organ-removal-only plan, safe for players who have not unlocked embalming yet.
 - Input/settings persistence in `localStorage`.
 - Responsive single-page design and optional offline caching.
 - GitHub Pages deployment through Actions.
+- Injection recommendations are gated behind the master switch; the default plan never assumes embalming access.
 
 ### Deliberately not included now
 
@@ -34,7 +36,7 @@ The underlying domain retains tested mechanics for broader use, but the UI is in
 ## Verification
 
 - 83 unit/domain tests passing.
-- 12 Playwright E2E runs passing across desktop Chrome and mobile emulation.
+- 14 Playwright E2E runs passing across desktop Chrome and mobile emulation.
 - `npm run typecheck`, `npm run lint`, `npm run test`, `npm run test:e2e` and `npm run build` pass.
 - Live deployment verified on GitHub Pages.
 - No browser console errors in verification runs.

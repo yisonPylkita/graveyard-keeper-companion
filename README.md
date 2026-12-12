@@ -22,16 +22,23 @@ There are no tabs, accounts, cloud sync, analytics or backend. It is a static Re
 - Copy the full plan to the clipboard.
 - Small settings dialog for:
   - available decoration tier (base 12 / Game of Crone 16 / Better Save Soul 26),
-  - which injections you own,
+  - an **Enable injections** switch, off by default,
+  - individual injection checkboxes that appear only after injections are enabled,
   - optional Better Save Soul organ enhancement and Sin Shard stock.
 - Inputs and settings persist in `localStorage` between visits.
 - Optional offline caching after the first visit.
 
-The default view is the common 4-red / 5-white case and produces the standard six-step plan:
+By default, the plan uses **organ removal only**. For the common 4-red / 5-white corpse this gives **2 red / 7 white**, **+7 maximum grave rating**, and **18% zombie efficiency**.
+
+If you enable injections, the same corpse can follow:
 
 ```text
 Lye → Glue → Silver → Gold → Remove fat → Remove blood
 ```
+
+ending at **0 red / 12 white**, **+12 maximum grave rating**, and **30% zombie efficiency**. You can then untick any injection you do not have yet.
+
+![Injection plan enabled](docs/screenshots/calculator-injections.png)
 
 ## Assumptions
 
@@ -91,7 +98,7 @@ More detail:
 ## Verification
 
 - **83 unit/domain tests** passing.
-- **12 Playwright E2E runs** passing across desktop and mobile.
+- **14 Playwright E2E runs** passing across desktop and mobile.
 - Verified against the local game build **1.405** for freshness, grave scoring, zombie efficiency and injection legality.
 - The live Pages deployment was checked for successful loading and absence of browser console errors.
 

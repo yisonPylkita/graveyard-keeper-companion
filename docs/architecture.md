@@ -52,15 +52,16 @@ src/
 2. Changing a count, freshness or settings value updates state.
 3. A deferred value keeps number typing responsive.
 4. `computePlan` builds a quick-mode corpse with the visible counts, available injection stock and optional Sin Shards.
-5. The optimizer searches for the highest max grave rating using the selected decoration capacity.
-6. The page displays:
+5. Injections are off by default, so the first search uses organ removal only. Enabling the master switch supplies stock only for the individual injection types that are checked.
+6. The optimizer searches for the highest max grave rating using the selected decoration capacity.
+7. The page displays:
    - editable current corpse,
    - optimized red/white counts,
    - max grave rating and zombie efficiency,
    - ordered steps with per-step counts,
    - white gain, injections and Sin Shards,
    - copy-plan action.
-7. Inputs and settings are saved to `localStorage` on change.
+8. Inputs and settings are saved to `localStorage` on change.
 
 The page computes synchronously with a small search budget. The standard case is 4,096 states and roughly 80ms locally, so no network or loading state is needed. A deferred render is used for typing smoothness.
 
@@ -82,6 +83,7 @@ Injection legality is checked against the state immediately before each step. Th
 
 - Full, unmodified corpse assumed.
 - `allowInsertions` is false unless organ enhancement is enabled.
+- Injections are disabled at the settings level by default. The UI passes zero stock for every injection until the master switch and individual injection checkboxes allow them.
 - No temporary organ replacement loop in the simple UI.
 - The UI optimises burial quality; zombie efficiency is shown for the resulting corpse.
 - Step reordering: if a plan contains only injections and extractions, the UI tests a canonical injection-first order against the initial corpse. If legal and it reaches the same final counts, that familiar order is displayed. Otherwise the search order is kept.
@@ -98,6 +100,7 @@ Stored shape:
   input: { red, white, freshness },
   settings: {
     capacity: 12 | 16 | 26,
+    injectionsEnabled: boolean,
     available: Record<InjectionId, boolean>,
     useEnhancements: boolean,
     sinShards: number
@@ -135,5 +138,5 @@ Values are sanitised on load; invalid data falls back to defaults. There is no i
 ## Verification
 
 - 83 domain tests across grave scoring, freshness, signed arithmetic, autopsy, embalming, enhancement, zombies and optimization.
-- 12 Playwright runs covering the standard plan, recalculations, settings, persistence, clipboard, mobile layout and console errors.
+- 14 Playwright runs covering the organ-only default, enabling/disabling injections, recalculations, settings, persistence, clipboard, mobile layout and console errors.
 - Game implementation evidence is recorded in `docs/game-mechanics.md`.
