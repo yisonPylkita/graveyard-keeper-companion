@@ -160,6 +160,18 @@ test('changes the grave rating ceiling with the selected decoration tier', async
   await expect(forecast(page)).toContainText('with 26 decoration slots')
 })
 
+test('fits the complete workflow on a short laptop viewport', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await page.goto('./')
+  await expect(page.getByRole('heading', { name: /Keeper’s Ledger/ })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Copy Plan' })).toBeInViewport()
+  const size = await page.evaluate(() => ({
+    scrollHeight: document.documentElement.scrollHeight,
+    innerHeight: window.innerHeight,
+  }))
+  expect(size.scrollHeight).toBeLessThanOrEqual(size.innerHeight + 1)
+})
+
 test('renders without horizontal overflow at narrow viewport sizes', async ({ page }) => {
   for (const width of [390, 320]) {
     await page.setViewportSize({ width, height: 760 })

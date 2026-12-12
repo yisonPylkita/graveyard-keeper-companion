@@ -131,6 +131,7 @@ Values are sanitised on load; invalid data falls back to defaults. The permissio
 - Self-hosted Alegreya for body text and Cinzel for headings.
 - Reusable parchment grain, corner flourishes and a faint ledger seal are original SVG/CSS assets, never a flattened mockup.
 - Responsive summary band: four-part desktop comparison, wrapped forecast on tablet, vertical ledger on mobile.
+- A height-aware desktop density keeps the complete workflow visible at a 1280×900 laptop viewport.
 - All controls use native form elements with visible focus states and overlaid labels for custom theming.
 - Skull colors also carry signs and screen-reader labels; the plan uses text names and counts.
 - No remote assets or fonts.
@@ -146,5 +147,5 @@ Values are sanitised on load; invalid data falls back to defaults. The permissio
 ## Verification
 
 - 83 domain tests across grave scoring, freshness, signed arithmetic, autopsy, embalming, enhancement, zombies and optimization.
-- 16 Playwright runs covering the organ-only default, permission-only body-part controls, enabling/disabling injections, recalculations, persistence, decoration ceilings, clipboard, narrow layouts and console errors.
+- 18 Playwright runs covering the organ-only default, permission-only body-part controls, enabling/disabling injections, recalculations, persistence, decoration ceilings, clipboard, short-laptop fit, narrow layouts and console errors.
 - Game implementation evidence is recorded in `docs/game-mechanics.md`.

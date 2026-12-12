@@ -45,7 +45,11 @@ ending at **0 red / 12 white**, **+12 maximum grave rating**, and **30% zombie e
 
 ![Injection plan enabled](docs/screenshots/calculator-injections.jpg)
 
-The same single-page layout stacks into a clear vertical ledger on mobile:
+The layout also compacts vertically so the entire workflow—including the action bar—fits a 1280×900 laptop display:
+
+![Keeper’s Ledger on a laptop](docs/screenshots/calculator-laptop.jpg)
+
+On mobile it stacks into a clear vertical ledger:
 
 ![Keeper’s Ledger on mobile](docs/screenshots/calculator-mobile.jpg)
 
@@ -110,7 +114,7 @@ More detail:
 ## Verification
 
 - **83 unit/domain tests** passing.
-- **16 Playwright E2E runs** passing across desktop and mobile.
+- **18 Playwright E2E runs** passing across desktop and mobile.
 - Verified against the local game build **1.405** for freshness, grave scoring, zombie efficiency and injection legality.
 - The live Pages deployment was checked for successful loading and absence of browser console errors.
 

@@ -2567,3 +2567,261 @@ input[type='number']::-webkit-outer-spin-button {
     scroll-behavior: auto !important;
   }
 }
+
+@media (min-width: 1081px) and (max-height: 980px) {
+  .ledger-page {
+    margin-top: 0;
+    margin-bottom: 0;
+    padding-top: 10px;
+  }
+
+  .ledger {
+    padding-top: 12px;
+    padding-bottom: 9px;
+  }
+
+  .ledger-header {
+    gap: 14px;
+    padding-top: 0;
+    padding-bottom: 4px;
+  }
+
+  .church-art {
+    width: 84px;
+  }
+
+  .app-name {
+    font-size: 13px;
+  }
+
+  .header-title h1 {
+    font-size: clamp(28px, 2.6vw, 34px);
+  }
+
+  .title-flourish {
+    height: 15px;
+    margin-top: 3px;
+  }
+
+  .header-subtitle {
+    font-size: 15px;
+  }
+
+  .header-subtitle span {
+    margin-top: 3px;
+    font-size: 9.5px;
+  }
+
+  .header-rule {
+    margin-bottom: 9px;
+  }
+
+  .summary-band {
+    gap: 10px;
+  }
+
+  .summary-panel {
+    padding: 9px 13px 8px;
+  }
+
+  .panel-heading {
+    margin-bottom: 5px;
+  }
+
+  .skull-counter > .skull-icon {
+    width: 40px;
+    height: 40px;
+  }
+
+  .skull-counter-main input {
+    height: 32px;
+    font-size: 24px;
+  }
+
+  .counter-stepper button {
+    width: 18px;
+    height: 15px;
+  }
+
+  .freshness-block {
+    margin-top: 5px;
+  }
+
+  .freshness-slider {
+    margin-top: 5px;
+  }
+
+  .result-skulls {
+    margin: 0 0 3px;
+  }
+
+  .result-skull .skull-icon {
+    width: 42px;
+    height: 42px;
+  }
+
+  .result-skull strong {
+    font-size: 36px;
+  }
+
+  .after-status {
+    padding-top: 4px;
+  }
+
+  .forecast-panel {
+    padding: 4px 10px;
+  }
+
+  .stat-row {
+    padding: 3px 0;
+  }
+
+  .stat-icon {
+    width: 27px;
+    height: 27px;
+  }
+
+  .stat-icon svg {
+    width: 25px;
+    height: 25px;
+  }
+
+  .stat-copy > span {
+    font-size: 13px;
+  }
+
+  .stat-copy small {
+    font-size: 9px;
+  }
+
+  .stat-value {
+    font-size: 21px;
+  }
+
+  .workspace {
+    gap: 12px;
+  }
+
+  .section-bar {
+    min-height: 38px;
+    padding: 5px 12px;
+  }
+
+  .section-bar h2 {
+    font-size: 16px;
+  }
+
+  .section-body {
+    padding: 8px 12px 7px;
+  }
+
+  .subhead {
+    margin-bottom: 5px;
+  }
+
+  .injection-option {
+    min-height: 34px;
+    padding: 3px 5px;
+  }
+
+  .injection-name {
+    font-size: 11.5px;
+  }
+
+  .injection-option small {
+    font-size: 8.5px;
+    line-height: 1;
+  }
+
+  .subsection-note {
+    margin-top: 4px;
+    font-size: 9.5px;
+    line-height: 1.25;
+  }
+
+  .subsection-rule {
+    margin: 7px 0;
+  }
+
+  .parts-head {
+    padding-bottom: 3px;
+    font-size: 8px;
+  }
+
+  .part-row {
+    min-height: 30px;
+    padding-top: 1px;
+    padding-bottom: 1px;
+  }
+
+  .part-name {
+    font-size: 14px;
+  }
+
+  .part-effect {
+    font-size: 12px;
+  }
+
+  .allow-toggle {
+    height: 23px;
+    font-size: 9px;
+  }
+
+  .part-note {
+    margin-top: 4px;
+  }
+
+  .plan-body {
+    padding-top: 8px;
+  }
+
+  .plan-summary {
+    margin-bottom: 4px;
+  }
+
+  .step-row {
+    padding-top: 5px;
+    padding-bottom: 5px;
+  }
+
+  .plan-tally {
+    padding-top: 5px;
+  }
+
+  .plan-note {
+    margin-top: 4px;
+  }
+
+  .ledger-actions {
+    margin-top: 8px;
+    padding: 8px 14px;
+  }
+
+  .decoration-control > .ledger-icon {
+    width: 34px;
+    height: 38px;
+  }
+
+  .segment {
+    height: 34px;
+    min-width: 52px;
+  }
+
+  .segment-number {
+    font-size: 17px;
+  }
+
+  .copy-button {
+    min-height: 42px;
+    font-size: 15px;
+  }
+
+  .ledger-fineprint {
+    margin-top: 5px;
+    font-size: 9px;
+  }
+
+  .outside-credit {
+    display: none;
+  }
+}

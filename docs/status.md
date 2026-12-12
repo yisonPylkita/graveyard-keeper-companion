@@ -39,7 +39,7 @@ The underlying domain retains tested mechanics for broader use, but the UI is in
 ## Verification
 
 - 83 unit/domain tests passing.
-- 16 Playwright E2E runs passing across desktop Chrome and mobile emulation.
+- 18 Playwright E2E runs passing across desktop Chrome and mobile emulation.
 - `npm run typecheck`, `npm run lint`, `npm run test`, `npm run test:e2e` and `npm run build` pass.
 - Live deployment verified on GitHub Pages.
 - No browser console errors in verification runs.
