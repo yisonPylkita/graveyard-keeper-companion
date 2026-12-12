@@ -37,12 +37,12 @@ const OBJECTIVES: Array<{ id: OptimizationObjective; label: string }> = [
 ]
 
 export function OptimizerPanel({ session }: OptimizerPanelProps) {
-  const { data, calculatorApplyPlan } = useApp()
+  const { data, calculatorApplyPlan, setCalculatorOptimizerPreferences } = useApp()
   const optimizer = useOptimizer()
   const [objective, setObjective] = useState<OptimizationObjective>(
-    session.useIntent === 'zombie' ? 'zombie' : 'burial-max',
+    session.optimizerObjective ?? (session.useIntent === 'zombie' ? 'zombie' : 'burial-max'),
   )
-  const [target, setTarget] = useState(12)
+  const [target, setTarget] = useState(session.optimizerTarget ?? 12)
   const [allowGold, setAllowGold] = useState(true)
   const [allowExtractions, setAllowExtractions] = useState(true)
   const [allowInsertions, setAllowInsertions] = useState(true)
@@ -56,9 +56,20 @@ export function OptimizerPanel({ session }: OptimizerPanelProps) {
     data.settings.dlc,
   )
 
+  const chooseObjective = (next: OptimizationObjective) => {
+    setObjective(next)
+    setCalculatorOptimizerPreferences(next, target)
+  }
+
+  const chooseTarget = (next: number) => {
+    setTarget(next)
+    setCalculatorOptimizerPreferences(objective, next)
+  }
+
   const run = async () => {
     setApplyError(null)
     setApplyNotice(null)
+    setCalculatorOptimizerPreferences(objective, target)
     try {
       await optimizer.run(session.prep, {
         objective,
@@ -119,7 +130,7 @@ export function OptimizerPanel({ session }: OptimizerPanelProps) {
               id="objective-select"
               className="select"
               value={objective}
-              onChange={(event) => setObjective(event.target.value as OptimizationObjective)}
+              onChange={(event) => chooseObjective(event.target.value as OptimizationObjective)}
             >
               {OBJECTIVES.map((item) => (
                 <option key={item.id} value={item.id}>
@@ -135,7 +146,7 @@ export function OptimizerPanel({ session }: OptimizerPanelProps) {
               value={target}
               min={-2}
               max={30}
-              onChange={setTarget}
+              onChange={chooseTarget}
               suffix={objective === 'target-grave' ? 'rating' : 'white'}
               help={
                 objective === 'target-grave'

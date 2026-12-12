@@ -315,6 +315,23 @@ function sanitizeCalculator(raw: unknown, settings: AppSettings): CalculatorSess
     presetId: typeof raw.presetId === 'string' ? raw.presetId : null,
     name: stringValue(raw.name, fallback.name),
     notes: stringValue(raw.notes, ''),
+    ...(typeof raw.optimizerObjective === 'string' &&
+    [
+      'burial-current',
+      'burial-max',
+      'potential',
+      'zombie',
+      'target-grave',
+      'target-white',
+      'efficiency',
+    ].includes(raw.optimizerObjective)
+      ? {
+          optimizerObjective: raw.optimizerObjective as CalculatorSession['optimizerObjective'],
+        }
+      : {}),
+    ...(typeof raw.optimizerTarget === 'number' && Number.isFinite(raw.optimizerTarget)
+      ? { optimizerTarget: clampNumber(raw.optimizerTarget, 12, -20, 60) }
+      : {}),
   }
 }
 
@@ -593,6 +610,8 @@ export function createShareToken(
     useIntent: session.useIntent,
     mode: session.mode,
     name: session.name,
+    optimizerObjective: session.optimizerObjective,
+    optimizerTarget: session.optimizerTarget,
     dlc: settings.dlc,
     unlockedDecorationIds: settings.unlockedDecorationIds,
   }

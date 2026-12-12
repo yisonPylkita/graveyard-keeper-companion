@@ -73,6 +73,8 @@ export interface CalculatorSession {
   presetId: string | null
   name: string
   notes: string
+  optimizerObjective?: OptimizationObjective
+  optimizerTarget?: number
 }
 
 export interface WorkshopHistoryEntry {

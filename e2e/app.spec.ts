@@ -49,7 +49,6 @@ test('runs the optimizer, certifies the result, and applies the plan', async ({ 
   await expect(page.getByText('22 total white').first()).toBeVisible()
 })
 
-
 test('loads the perfect 26 assembly and certifies a 26-white plan', async ({ page }) => {
   test.setTimeout(60_000)
   await page.goto('./')

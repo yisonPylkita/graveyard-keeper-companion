@@ -81,12 +81,12 @@ No secrets are required for the app itself. GitHub Pages uses the repository's s
 
 ### Screenshots
 
-| Optimizer | Graveyard Planner |
-|---|---|
+| Optimizer                                           | Graveyard Planner                                  |
+| --------------------------------------------------- | -------------------------------------------------- |
 | ![Optimizer result](docs/screenshots/optimizer.png) | ![Graveyard planner](docs/screenshots/planner.png) |
 
-| Organ Workshop | Knowledge Base |
-|---|---|
+| Organ Workshop                                   | Knowledge Base                                    |
+| ------------------------------------------------ | ------------------------------------------------- |
 | ![Organ Workshop](docs/screenshots/workshop.png) | ![Knowledge Base](docs/screenshots/knowledge.png) |
 
 More detail:

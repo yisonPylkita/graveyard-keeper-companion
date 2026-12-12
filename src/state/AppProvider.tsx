@@ -260,6 +260,20 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }))
   }
 
+  const setCalculatorOptimizerPreferences = (
+    objective: Parameters<AppContextValue['setCalculatorOptimizerPreferences']>[0],
+    target: number,
+  ) => {
+    update((previous) => ({
+      ...previous,
+      calculator: {
+        ...previous.calculator,
+        optimizerObjective: objective,
+        optimizerTarget: target,
+      },
+    }))
+  }
+
   const calculatorApply = (
     action: Parameters<AppContextValue['calculatorApply']>[0],
   ): MutationResult => {
@@ -685,6 +699,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setCalculatorIntent,
     setCalculatorName,
     setCalculatorNotes,
+    setCalculatorOptimizerPreferences,
     calculatorApply,
     calculatorUndo,
     calculatorRedo,

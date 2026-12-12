@@ -9,7 +9,7 @@ import type {
   ZombieCandidate,
 } from './types'
 import type { PreparationAction } from '../domain/actions'
-import type { OptimizationPlan } from '../domain/optimization'
+import type { OptimizationObjective, OptimizationPlan } from '../domain/optimization'
 import type { DecorationConfiguration, Organ, OrganFamily, UseIntent } from '../domain/types'
 import type { CalculatorPreset } from './presets'
 
@@ -39,6 +39,7 @@ export interface AppContextValue {
   setCalculatorIntent: (intent: UseIntent) => void
   setCalculatorName: (name: string) => void
   setCalculatorNotes: (notes: string) => void
+  setCalculatorOptimizerPreferences: (objective: OptimizationObjective, target: number) => void
   calculatorApply: (action: PreparationAction) => MutationResult
   calculatorUndo: () => void
   calculatorRedo: () => void

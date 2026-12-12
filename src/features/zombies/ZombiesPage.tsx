@@ -26,6 +26,10 @@ export function ZombiesPage() {
   const { data, addZombieCandidate, addCurrentAsZombie, deleteZombieCandidate } = useApp()
   const metrics = calculateCorpseMetrics(data.calculator.prep.corpse)
   const currentZombie = calculateZombieMetrics(data.calculator.prep.corpse)
+  const showZombieDecimals = data.settings.display.showZombieDecimals
+  const currentEfficiencyLabel = showZombieDecimals
+    ? `${currentZombie.efficiencyPercent.toFixed(1)}%`
+    : `${currentZombie.gameRoundedPercent}%`
   const [modalOpen, setModalOpen] = useState(false)
   const [name, setName] = useState('Zombie candidate')
   const [white, setWhite] = useState(currentZombie.totalWhite)
@@ -145,7 +149,7 @@ export function ZombiesPage() {
               <div className="stat-grid">
                 <Stat
                   label="Zombie efficiency"
-                  value={`${currentZombie.efficiencyPercent.toFixed(1)}%`}
+                  value={currentEfficiencyLabel}
                   tone="positive"
                   hint={`Game display rounds to ${currentZombie.gameRoundedPercent}%.`}
                 />
@@ -295,7 +299,7 @@ export function ZombiesPage() {
                     <Clock size={14} />
                   </div>
                   <div className="stat-value" style={{ marginTop: 4 }}>
-                    {currentZombie.efficiencyPercent.toFixed(1)}%
+                    {currentEfficiencyLabel}
                   </div>
                   <div className="tiny faint">
                     Estimated current task time:{' '}

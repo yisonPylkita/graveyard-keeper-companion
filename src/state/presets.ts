@@ -190,6 +190,7 @@ export const PRESETS: CalculatorPreset[] = [
       'Red skulls do not reduce zombie efficiency. This candidate keeps high white potential and enough freshness to resurrect.',
     useIntent: 'zombie',
     decorations: { ...DEFAULT_DECORATIONS },
+    dlc: { breakingDead: true },
     quickInput: {
       signedRed: 5,
       signedWhite: 12,

@@ -111,7 +111,7 @@ No UI code re-implements a formula. Worked examples in the Knowledge Base and te
 - `schemaVersion` is checked. Data from a newer schema is loaded in compatibility mode with a warning; missing/older schemas are migrated through `migrateData`.
 - Persistence is debounced by 300 ms. Explicit JSON export is the durable backup mechanism.
 - Import validates JSON and replaces app data only after sanitation. A newer schema is rejected.
-- Share tokens carry the baseline, current preparation, history, log, decorations, intent and DLC/decoration settings. They never contain saved libraries or personal data.
+- Share tokens carry the baseline, current preparation, history, log, decorations, intent, optimizer objective/target and DLC/decoration settings. They never contain saved libraries or personal data.
 
 ## Optimizer
 
