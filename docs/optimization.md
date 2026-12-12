@@ -60,7 +60,7 @@ Default relative weights:
 | Enhancement      | 1 per Sin Shard |
 | Surgical mistake |               1 |
 
-Users can edit these in Settings. The UI explicitly says they are relative planning weights, not verified coin prices, ingredient quantities or a claim about market value. Real limited stock is modelled separately in simulation resources.
+The engine accepts editable weights. The current simplified UI uses the defaults and does not present them as coin prices or verified ingredient costs. Real limited stock is modelled separately in simulation resources.
 
 ## Quick mode and important organs
 
@@ -69,8 +69,8 @@ Quick mode receives aggregate signed red/white counts. The six standard parts ar
 Consequences:
 
 - Quick mode can reach the 12-white standard plan and up to 22 white with four enhanced standard parts, unresolved important organs and the four beneficial injections.
-- The perfect 26-white target requires exact important organs in the Organ Workshop/Advanced mode.
-- The UI states this limitation and the Optimizer notes it when a target is unreachable.
+- The perfect 26-white target requires exact important organs, which the current simple UI does not accept.
+- The engine can model exact organ states; the simplified interface intentionally stays with visible aggregate counts.
 
 ## Deterministic fallback and certification
 
@@ -106,7 +106,7 @@ Certification:
 - **Zombie efficiency:** final `totalWhite >= upperWhite`.
 - **Potential:** final `totalWhite >= upperWhite` and displayed red 0.
 
-If a fallback plan reaches the bound, it is mathematically optimal within the modelled actions and resources, even if the exhaustive search was cut short. The UI labels this `Proven optimal` and the notes explicitly say it is an upper-bound certificate rather than an exhausted search.
+If a fallback plan reaches the bound, it is mathematically optimal within the modelled actions and resources, even if the exhaustive search was cut short. The simplified UI labels this `Optimal plan`; the underlying result carries a certified flag and explanatory notes.
 
 If the bound is not met, the result remains `Best found` or `Target unreachable` with an explicit note.
 
@@ -122,7 +122,7 @@ Alternatives are generated only when they differ from the main action sequence:
 - a fewest-actions variant with equal or better quality,
 - a higher-quality variant for target objectives.
 
-When a fallback/certified plan is used, lower-quality main-search alternatives are suppressed because they would suggest downgrading a certified result.
+When a fallback/certified plan is used, lower-quality main-search alternatives are suppressed because they would suggest downgrading a certified result. The current simple UI requests no alternatives.
 
 ## Known limitations
 

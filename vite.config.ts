@@ -5,10 +5,8 @@ export default defineConfig({
   base: '/graveyard-keeper-companion/',
   plugins: [react()],
   test: {
-    environment: 'jsdom',
+    environment: 'node',
     globals: true,
-    setupFiles: ['./src/test/setup.ts'],
-    css: false,
     include: ['src/**/*.test.{ts,tsx}'],
     coverage: {
       reporter: ['text', 'html'],

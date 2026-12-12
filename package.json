@@ -3,7 +3,7 @@
   "private": true,
   "version": "1.0.0",
   "type": "module",
-  "description": "Unofficial interactive corpse preparation and graveyard planning companion for Graveyard Keeper",
+  "description": "Unofficial Graveyard Keeper corpse preparation companion",
   "license": "MIT",
   "scripts": {
     "dev": "vite",
@@ -20,16 +20,12 @@
   },
   "dependencies": {
     "lucide-react": "^1.91.0",
-    "lz-string": "^1.5.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@playwright/test": "^1.66.0",
-    "@testing-library/jest-dom": "^8.0.0",
-    "@testing-library/react": "^16.3.3",
-    "@testing-library/user-event": "^14.6.15",
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
@@ -38,7 +34,6 @@
     "eslint-plugin-react-hooks": "^7.1.1",
     "eslint-plugin-react-refresh": "^0.5.8",
     "globals": "^17.0.0",
-    "jsdom": "^31.2.0",
     "prettier": "^3.10.2",
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.75.0",

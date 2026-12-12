@@ -1,6 +1,6 @@
 # Game mechanics
 
-This document records the rules implemented by the companion, the evidence behind them, and where uncertainty remains. Accuracy takes priority over filling every field.
+This document records the rules implemented by the calculation engine, the evidence behind them, and where uncertainty remains. The current UI is intentionally limited to simple corpse preparation; some engine capabilities documented here are not exposed as separate screens. Accuracy takes priority over filling every field.
 
 ## Evidence hierarchy
 
@@ -70,7 +70,7 @@ resurrectionEligible = rawFreshness >= 90
 - **Restore** adds 50 freshness points, capped at 100, and halves the remaining decay multiplier.
 - The app does not predict time-to-decay because location, pallet, table, morgue and other modifiers are not fully verified.
 
-There is a source disagreement about Restore. Older flavour text says “reduces body decay by 50%”, which could mean halving the decay gap. The detailed database and a player test describe +50 freshness points. The implementation follows +50 points plus decay-multiplier halving. The discrepancy is recorded in the Knowledge Base.
+There is a source disagreement about Restore. Older flavour text says “reduces body decay by 50%”, which could mean halving the decay gap. The detailed database and a player test describe +50 freshness points. The implementation follows +50 points plus decay-multiplier halving. The discrepancy is recorded here and in the app’s settings assumptions.
 
 ## Grave scoring
 
@@ -136,7 +136,7 @@ Values are contributions while the part is inside the body. Removing subtracts t
 
 Important organs are generated from a restricted set. Examples include −2/+3, 0/+3, +2/+3 and +2/0. They are not exhaustive, and the app does not generate probabilities or claim every numerical pair is valid. Enter inspected values only.
 
-Extracted organs remain in the preparation tray and can be reinserted. Enhancement operates on the tray organ; insertion uses its current values. A standard organ cannot occupy two body slots, and an organ identity cannot be in two places in the Organ Workshop.
+Extracted organs remain in the preparation tray and can be reinserted. Enhancement operates on the tray organ; insertion uses its current values. A standard organ cannot occupy two body slots, and an organ identity cannot be in two places inside the engine.
 
 **Evidence:** Prompt handover, wiki part pages, Graveyard Keeper DB, and the game's body-part data. Tests: `src/domain/corpse.test.ts`, `src/domain/enhancement.test.ts`.
 
@@ -188,7 +188,7 @@ Start 4 red / 5 white:
 | Remove blood |   1 |    11 |
 | Remove fat   |   0 |    12 |
 
-This is a mandatory regression test in `src/domain/embalming.test.ts` and a worked example in the app’s Knowledge Base.
+This is a mandatory regression test in `src/domain/embalming.test.ts` and the worked example used by the engine.
 
 ## Better Save Soul enhancement
 
@@ -244,7 +244,7 @@ estimated = floor(base * (1 + prayerMoneyBonus + userMoneyBonus))
 faith ≈ max(0, churchRating / 5) * (1 + prayerFaithBonus + userFaithBonus)
 ```
 
-This is explicitly an estimate. Exact prayer success chance, some rounding and perk interactions are not fully verified. The planner shows prayer requirements and whether church quality is likely sufficient.
+This is explicitly an estimate. Exact prayer success chance, some rounding and perk interactions are not fully verified. A fuller planner could show prayer requirements and church-quality success comparisons; the current corpse UI does not.
 
 ## Non-grave graveyard contributions
 
@@ -307,12 +307,11 @@ The supplied Google Sheet was exported as XLSX and parsed read-only. It contains
 | Enhancement costs, 26-skull assembly                    | `src/domain/enhancement.test.ts`                            |
 | Zombie efficiency                                       | `src/domain/zombies.test.ts`                                |
 | Optimizer legality, determinism, budgets, certification | `src/domain/optimization.test.ts`                           |
-| Planner totals and recommendations                      | `src/state/graveyard.test.ts`                               |
-| Browser flows, persistence, import/export, sharing      | `e2e/app.spec.ts`                                           |
+| Browser flows, settings and persistence                 | `e2e/app.spec.ts`                                           |
 
 ## Sources
 
-See the in-app Knowledge Base → Research sources and `src/data/graveyard.ts` for URLs and access notes. Primary sources include:
+The original research was collected from the following sources. The current simplified app does not include a separate source browser. Primary sources include:
 
 - Local `Assembly-CSharp.dll`, GOG build 1.405.
 - Graveyard Keeper DB: embalming/white skulls and cemetery rating guides.
