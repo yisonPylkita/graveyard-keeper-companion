@@ -111,6 +111,11 @@ export function validateAction(
     if (injection.id === 'restore' && state.corpse.freshness >= 100) {
       warnings.push('The corpse is already at 100% freshness; only the decay multiplier changes.')
     }
+    if (injection.id === 'restore' && state.corpse.greenSkullsOverride !== null) {
+      warnings.push(
+        'A manual green-skull override is active. Restore changes freshness and future decay, but burial whites stay at the override value.',
+      )
+    }
     return { valid: true, reason: null, warnings }
   }
 
