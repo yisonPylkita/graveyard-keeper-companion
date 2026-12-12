@@ -110,7 +110,7 @@ function loadStoredState(): { input: CorpseInput; settings: SimpleSettings } {
 }
 
 interface PlanComputation {
-  result: OptimizationResult
+  result: OptimizationResult | null
   prep: ReturnType<typeof createQuickPreparation>
   error: string | null
 }
@@ -160,7 +160,7 @@ function computePlan(input: CorpseInput, settings: SimpleSettings): PlanComputat
     return { result, prep, error: null }
   } catch (error) {
     return {
-      result: null as unknown as OptimizationResult,
+      result: null,
       prep,
       error: error instanceof Error ? error.message : 'Could not calculate a plan.',
     }
@@ -513,7 +513,7 @@ export function SimpleCorpseApp() {
     }
   }, [input, settings])
 
-  const plan = computation.error ? null : computation.result.plan
+  const plan = computation.error || !computation.result ? null : computation.result.plan
   const finalRed = plan?.final.displayedRed ?? current.displayedRed
   const finalWhite = plan?.final.totalWhite ?? current.totalWhite
   const maxGrave = plan?.final.maxGraveRating ?? 0
@@ -530,7 +530,7 @@ export function SimpleCorpseApp() {
   const planStatus = plan
     ? plan.steps.length === 0
       ? 'Already prepared'
-      : computation.result.proven
+      : computation.result?.proven
         ? 'Optimal plan'
         : 'Best plan found'
     : 'No plan available'
