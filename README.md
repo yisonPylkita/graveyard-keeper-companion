@@ -18,14 +18,18 @@ There are no tabs, accounts, cloud sync, analytics or backend. It is a static Re
 - Short, legal preparation steps with the resulting red/white counts after every step.
 - Maximum grave rating using your selected decoration tier.
 - Zombie efficiency for the optimized corpse.
-- Summary of white skulls gained, injections used and Sin Shards spent.
+- Summary of white skulls gained, injections used and red skulls removed.
 - Copy the full plan to the clipboard.
-- Small settings dialog for:
-  - available decoration tier (base 12 / Game of Crone 16 / Better Save Soul 26),
-  - an **Enable injections** switch, off by default,
-  - individual injection checkboxes that appear only after injections are enabled,
-  - optional Better Save Soul organ enhancement and Sin Shard stock.
-- Inputs and settings persist in `localStorage` between visits.
+- Inline body-part breakdown:
+  - every standard part's red/white contribution,
+  - an “Affects quality” or “No skull effect” label,
+  - Remove and Restore controls that update the corpse and plan.
+- Inline injection controls:
+  - a master **Enable injections** switch, off by default,
+  - individual injection checkboxes that appear only after injections are enabled.
+- Inline grave decoration capacity (12 / 16 / 26).
+- Everything stays on one page—no settings dialog, tabs, subpages or saved libraries.
+- Inputs and state persist in `localStorage` between visits.
 - Optional offline caching after the first visit.
 
 By default, the plan uses **organ removal only**. For the common 4-red / 5-white corpse this gives **2 red / 7 white**, **+7 maximum grave rating**, and **18% zombie efficiency**.
@@ -42,11 +46,12 @@ ending at **0 red / 12 white**, **+12 maximum grave rating**, and **30% zombie e
 
 ## Assumptions
 
-- The planner assumes a complete, unmodified corpse with the visible skull counts you enter.
+- The body-part list starts with all standard parts present. Removing a part updates the current skull counts and the plan.
+- Editing the red/white counts directly starts again from a complete corpse.
+- Heart, brain and intestines are variable; their combined contribution is already in the entered counts and is not removed individually by this quick planner.
 - It optimises for burial quality at the selected decoration capacity. Zombie efficiency is shown for the same optimized corpse.
 - Steps are recommendations only; the app never modifies the game.
-- Hidden signed skull edge cases are preserved internally, but the simple input accepts the visible counts from the game.
-- For exact important-organ values or endgame organ assembly, the calculation engine supports more, but the current interface intentionally stays focused on simple corpse processing.
+- Better Save Soul organ enhancement is not exposed in this simplified interface; the underlying engine still contains tested mechanics for it.
 
 ## Development
 

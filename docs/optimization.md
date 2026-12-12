@@ -64,7 +64,7 @@ The engine accepts editable weights. The current simplified UI uses the defaults
 
 ## Injection availability in the simple UI
 
-The simplified page disables injections by default. It supplies injection stock only when the user enables the master injection switch and leaves the individual type checked. This keeps the default plan limited to organ removal for early-game players. The engine itself remains unaware of UI defaults; it simply receives zero or non-zero stock.
+The simplified page disables injections by default. It supplies injection stock only when the user enables the inline master switch and leaves the individual type checked. It also passes the current standard-part presence so manually removed parts are not removed twice. This keeps the default plan limited to organ removal for early-game players. The engine itself remains unaware of UI defaults; it simply receives zero or non-zero stock and the current body representation. Organ enhancement is not exposed in the simplified UI.
 
 ## Quick mode and important organs
 
@@ -72,7 +72,7 @@ Quick mode receives aggregate signed red/white counts. The six standard parts ar
 
 Consequences:
 
-- Quick mode can reach the 12-white standard plan and up to 22 white with four enhanced standard parts, unresolved important organs and the four beneficial injections.
+- The engine can reach the 12-white standard plan without enhancement and up to 22 white with four enhanced standard parts in its broader API, although the current simplified UI does not expose enhancement.
 - The perfect 26-white target requires exact important organs, which the current simple UI does not accept.
 - The engine can model exact organ states; the simplified interface intentionally stays with visible aggregate counts.
 

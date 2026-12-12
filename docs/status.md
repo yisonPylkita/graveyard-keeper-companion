@@ -13,14 +13,15 @@ The app is intentionally a single corpse-preparation screen. There are no tabs o
 - Legal, ordered preparation steps with per-step counts.
 - Maximum grave rating at 12/16/26 decoration capacity.
 - Zombie efficiency for the optimized corpse.
-- White skull gain, injection count and Sin Shard count.
+- White skull gain, injection count and red skulls removed.
 - Copy-to-clipboard preparation plan.
-- Settings dialog with a master injection switch (off by default), individual injection checkboxes, decoration tier and optional Better Save Soul enhancement.
+- Inline body-part list showing red/white contributions, quality-effect labels, Remove/Restore controls and a variable-organ note.
+- Inline master injection switch (off by default), individual injection checkboxes and decoration capacity selector.
 - Default organ-removal-only plan, safe for players who have not unlocked embalming yet.
-- Input/settings persistence in `localStorage`.
+- Input/part/injection/capacity persistence in `localStorage`.
 - Responsive single-page design and optional offline caching.
 - GitHub Pages deployment through Actions.
-- Injection recommendations are gated behind the master switch; the default plan never assumes embalming access.
+- Injection recommendations are gated behind the inline master switch; the default plan never assumes embalming access.
 
 ### Deliberately not included now
 
@@ -51,9 +52,8 @@ The underlying domain retains tested mechanics for broader use, but the UI is in
 
 - Assumes a complete unmodified corpse; hidden signed values are not exposed in the simple input.
 - Plan maximises burial rating at the chosen decoration capacity; it does not offer a separate zombie-optimized plan.
-- Temporary organ removal/reinsertion is not modelled unless organ enhancement is enabled.
+- Temporary organ removal/reinsertion and Better Save Soul enhancement are not exposed in this simplified interface.
 - Restore has conflicting community descriptions; +50 freshness points plus decay-multiplier halving is implemented.
-- Red-direction organ enhancement cost is assumed symmetric with white.
 - Sermon and other non-corpse systems are not exposed in this UI.
 - Exact time-dependent decay is not predicted.
 - No cloud sync; data remains in this browser.

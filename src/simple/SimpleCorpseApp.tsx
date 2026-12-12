@@ -1,20 +1,20 @@
 import { useDeferredValue, useEffect, useId, useMemo, useState } from 'react'
-import { Check, Copy, Info, Minus, Plus, RotateCcw, Settings, X } from 'lucide-react'
+import { Check, Copy, Info, Minus, Plus, RotateCcw } from 'lucide-react'
 import { DLC_DECORATION_MAXIMA } from '../data/decorations'
-import { INJECTIONS } from '../data/parts'
-import type { InjectionId } from '../domain/types'
+import { INJECTIONS, PART_BY_FAMILY, STANDARD_FAMILIES } from '../data/parts'
+import type { InjectionId, OrganFamily } from '../domain/types'
 import {
   applyAction,
+  DEFAULT_COST_WEIGHTS,
   describeAction,
   describeActionDelta,
   validateAction,
   type PreparationAction,
-  DEFAULT_COST_WEIGHTS,
 } from '../domain/actions'
-import { calculateZombieMetrics } from '../domain/zombies'
 import { calculateCorpseMetrics, clonePreparation, createQuickPreparation } from '../domain/corpse'
+import { calculateZombieMetrics } from '../domain/zombies'
 import { optimizePreparation, type OptimizationResult } from '../domain/optimization'
-import { clamp, roundHalfEven } from '../domain/utils'
+import { clamp, formatSigned, roundHalfEven } from '../domain/utils'
 import { SkullIcon } from '../components/SkullIcon'
 
 type Capacity = 12 | 16 | 26
@@ -29,14 +29,13 @@ interface SimpleSettings {
   capacity: Capacity
   injectionsEnabled: boolean
   available: Record<InjectionId, boolean>
-  useEnhancements: boolean
-  sinShards: number
 }
 
 interface StoredSimpleState {
-  version: 1
+  version: number
   input: CorpseInput
   settings: SimpleSettings
+  removedParts: OrganFamily[]
 }
 
 const STORAGE_KEY = 'gkc:simple-v1'
@@ -54,19 +53,23 @@ const DEFAULT_SETTINGS: SimpleSettings = {
     InjectionId,
     boolean
   >,
-  useEnhancements: false,
-  sinShards: 0,
 }
 
 const CAPACITY_OPTIONS = DLC_DECORATION_MAXIMA.map((tier) => ({
   value: tier.total,
   label:
     tier.id === 'base'
-      ? 'Base game — 12 decoration points'
+      ? 'Base game — 12'
       : tier.id === 'gameOfCrone'
-        ? 'Game of Crone — 16 decoration points'
-        : 'Better Save Soul — 26 decoration points',
+        ? 'Game of Crone — 16'
+        : 'Better Save Soul — 26',
 }))
+
+const PART_ORDER: OrganFamily[] = [...STANDARD_FAMILIES]
+
+const INJECTION_ORDER = new Map(
+  INJECTIONS.map((injection, index) => [injection.id, index] as const),
+)
 
 function sanitizeInput(value: unknown): CorpseInput {
   if (!value || typeof value !== 'object') return { ...DEFAULT_INPUT }
@@ -93,22 +96,46 @@ function sanitizeSettings(value: unknown): SimpleSettings {
         raw.available?.[injection.id] === undefined ? true : Boolean(raw.available[injection.id]),
       ]),
     ) as Record<InjectionId, boolean>,
-    useEnhancements: Boolean(raw.useEnhancements),
-    sinShards: clamp(Number(raw.sinShards) || 0, 0, 9999),
   }
 }
 
-function loadStoredState(): { input: CorpseInput; settings: SimpleSettings } {
+function sanitizeRemovedParts(value: unknown): OrganFamily[] {
+  if (!Array.isArray(value)) return []
+  return [
+    ...new Set(
+      value.filter((family): family is OrganFamily =>
+        STANDARD_FAMILIES.includes(family as OrganFamily),
+      ),
+    ),
+  ]
+}
+
+function loadStoredState(): {
+  input: CorpseInput
+  settings: SimpleSettings
+  removedParts: OrganFamily[]
+} {
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
-    if (!raw) return { input: { ...DEFAULT_INPUT }, settings: structuredClone(DEFAULT_SETTINGS) }
+    if (!raw) {
+      return {
+        input: { ...DEFAULT_INPUT },
+        settings: structuredClone(DEFAULT_SETTINGS),
+        removedParts: [],
+      }
+    }
     const parsed = JSON.parse(raw) as Partial<StoredSimpleState>
     return {
       input: sanitizeInput(parsed.input),
       settings: sanitizeSettings(parsed.settings),
+      removedParts: sanitizeRemovedParts(parsed.removedParts),
     }
   } catch {
-    return { input: { ...DEFAULT_INPUT }, settings: structuredClone(DEFAULT_SETTINGS) }
+    return {
+      input: { ...DEFAULT_INPUT },
+      settings: structuredClone(DEFAULT_SETTINGS),
+      removedParts: [],
+    }
   }
 }
 
@@ -118,7 +145,11 @@ interface PlanComputation {
   error: string | null
 }
 
-function computePlan(input: CorpseInput, settings: SimpleSettings): PlanComputation {
+function computePlan(
+  input: CorpseInput,
+  settings: SimpleSettings,
+  presentParts: OrganFamily[],
+): PlanComputation {
   const stock = Object.fromEntries(
     INJECTIONS.map((injection) => [
       injection.id,
@@ -129,9 +160,10 @@ function computePlan(input: CorpseInput, settings: SimpleSettings): PlanComputat
     signedRed: input.red,
     signedWhite: input.white,
     freshness: input.freshness,
+    presentStandardFamilies: presentParts,
     resources: {
       injections: stock,
-      sinShards: settings.useEnhancements ? settings.sinShards : 0,
+      sinShards: 0,
     },
   })
   try {
@@ -149,16 +181,16 @@ function computePlan(input: CorpseInput, settings: SimpleSettings): PlanComputat
         },
         unlockedDecorationMax: settings.capacity,
         useIntent: 'burial',
-        maxActions: settings.useEnhancements ? 48 : 16,
-        maxStates: settings.useEnhancements ? 60_000 : 30_000,
-        timeLimitMs: settings.useEnhancements ? 1_500 : 900,
+        maxActions: 16,
+        maxStates: 30_000,
+        timeLimitMs: 900,
         allowExtractions: true,
-        allowInsertions: settings.useEnhancements,
-        allowEnhancements: settings.useEnhancements,
+        allowInsertions: false,
+        allowEnhancements: false,
         allowGold: settings.injectionsEnabled && settings.available.gold,
         requireResurrectionEligibility: false,
         preferFewestActions: false,
-        betterSaveSoul: settings.useEnhancements,
+        betterSaveSoul: false,
         costWeights: DEFAULT_COST_WEIGHTS,
       },
       { includeAlternatives: false },
@@ -180,10 +212,6 @@ interface DisplayStep {
   red: number
   white: number
 }
-
-const INJECTION_ORDER = new Map(
-  INJECTIONS.map((injection, index) => [injection.id, index] as const),
-)
 
 function orderedDisplaySteps(
   initial: ReturnType<typeof createQuickPreparation>,
@@ -209,8 +237,9 @@ function orderedDisplaySteps(
     .filter(
       (
         step,
-      ): step is typeof step & { action: { type: 'applyInjection'; injectionId: InjectionId } } =>
-        step.action.type === 'applyInjection',
+      ): step is typeof step & {
+        action: { type: 'applyInjection'; injectionId: InjectionId }
+      } => step.action.type === 'applyInjection',
     )
     .sort(
       (a, b) =>
@@ -230,9 +259,13 @@ function orderedDisplaySteps(
     const delta = describeActionDelta(action, state)
     state = applyAction(state, action, { betterSaveSoul: useEnhancements })
     const metrics = calculateCorpseMetrics(state.corpse)
-    const red = metrics.displayedRed
-    const white = metrics.totalWhite
-    ordered.push({ action, label, delta, red, white })
+    ordered.push({
+      action,
+      label,
+      delta,
+      red: metrics.displayedRed,
+      white: metrics.totalWhite,
+    })
   }
   if (
     ordered.at(-1)?.red !== plan.final.displayedRed ||
@@ -301,198 +334,52 @@ function Counter({
   )
 }
 
-function SettingsDialog({
-  settings,
-  onChange,
-  onClose,
-  onReset,
+function PartTile({
+  family,
+  removed,
+  onRemove,
+  onRestore,
 }: {
-  settings: SimpleSettings
-  onChange: (settings: SimpleSettings) => void
-  onClose: () => void
-  onReset: () => void
+  family: OrganFamily
+  removed: boolean
+  onRemove: () => void
+  onRestore: () => void
 }) {
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose()
-    }
-    document.addEventListener('keydown', onKeyDown)
-    document.body.style.overflow = 'hidden'
-    return () => {
-      document.removeEventListener('keydown', onKeyDown)
-      document.body.style.overflow = ''
-    }
-  }, [onClose])
-
+  const part = PART_BY_FAMILY[family]
+  const affectsQuality = family !== 'bone'
   return (
-    <div
-      className="settings-backdrop"
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget) onClose()
-      }}
-    >
-      <div
-        className="settings-modal"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="settings-title"
-      >
-        <div className="settings-head">
-          <div>
-            <h2 id="settings-title">Settings</h2>
-            <p>Tell the planner what your game has available.</p>
-          </div>
-          <button
-            type="button"
-            className="icon-button"
-            onClick={onClose}
-            aria-label="Close settings"
-          >
-            <X />
-          </button>
-        </div>
-        <div className="settings-body">
-          <div className="settings-section">
-            <label className="field-label" htmlFor="capacity-select">
-              Best grave decorations available
-            </label>
-            <select
-              id="capacity-select"
-              className="simple-select"
-              value={settings.capacity}
-              onChange={(event) =>
-                onChange({ ...settings, capacity: Number(event.target.value) as Capacity })
-              }
-            >
-              {CAPACITY_OPTIONS.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
-            <p className="field-help">
-              The plan maximises the grave rating your best unlocked decorations can support.
-            </p>
-          </div>
-
-          <div className="settings-section">
-            <span className="field-label">Procedures I have available</span>
-            <label className="check-row check-row-wide injection-master">
-              <input
-                type="checkbox"
-                checked={settings.injectionsEnabled}
-                onChange={(event) =>
-                  onChange({ ...settings, injectionsEnabled: event.target.checked })
-                }
-              />
-              <span>Enable injections</span>
-            </label>
-            <p className="field-help">
-              {settings.injectionsEnabled
-                ? 'Injection types are enabled. Uncheck any you do not have yet.'
-                : 'Off by default. The plan uses only organ removal. Turn this on to include embalming injections.'}
-            </p>
-            {settings.injectionsEnabled ? (
-              <>
-                <div className="settings-checks">
-                  {INJECTIONS.map((injection) => (
-                    <label className="check-row" key={injection.id}>
-                      <input
-                        type="checkbox"
-                        checked={settings.available[injection.id]}
-                        onChange={(event) =>
-                          onChange({
-                            ...settings,
-                            available: {
-                              ...settings.available,
-                              [injection.id]: event.target.checked,
-                            },
-                          })
-                        }
-                      />
-                      <span>{injection.name}</span>
-                      <small>
-                        {injection.freshnessEffect === 'restore'
-                          ? 'freshness'
-                          : injection.freshnessEffect === 'preserve'
-                            ? 'stops decay'
-                            : `${injection.red >= 0 ? '+' : ''}${injection.red}R / ${
-                                injection.white >= 0 ? '+' : ''
-                              }${injection.white}W`}
-                      </small>
-                    </label>
-                  ))}
-                </div>
-                <p className="field-help">
-                  Unchecked injection types are never recommended. Each enabled type is treated as
-                  single-use stock.
-                </p>
-              </>
-            ) : null}
-          </div>
-
-          <div className="settings-section">
-            <label className="check-row check-row-wide">
-              <input
-                type="checkbox"
-                checked={settings.useEnhancements}
-                onChange={(event) =>
-                  onChange({
-                    ...settings,
-                    useEnhancements: event.target.checked,
-                    ...(event.target.checked
-                      ? {
-                          capacity: settings.capacity === 12 ? 26 : settings.capacity,
-                          sinShards: settings.sinShards || 36,
-                        }
-                      : {}),
-                  })
-                }
-              />
-              <span>Use Better Save Soul organ enhancement</span>
-            </label>
-            <p className="field-help">
-              This can produce longer plans and spend Sin Shards. It requires the Organ Workbench.
-            </p>
-            {settings.useEnhancements ? (
-              <div className="shard-field">
-                <label className="field-label" htmlFor="shards-input">
-                  Sin Shards available
-                </label>
-                <input
-                  id="shards-input"
-                  className="simple-number"
-                  type="number"
-                  min={0}
-                  max={9999}
-                  value={settings.sinShards}
-                  onChange={(event) =>
-                    onChange({
-                      ...settings,
-                      sinShards: clamp(Number(event.target.value) || 0, 0, 9999),
-                    })
-                  }
-                />
-              </div>
-            ) : null}
-          </div>
-
-          <div className="settings-note">
-            <Info />
-            <p>
-              The planner assumes a complete, unmodified corpse with the visible counts you enter.
-              It does not modify your game.
-            </p>
-          </div>
-        </div>
-        <div className="settings-actions">
-          <button type="button" className="button ghost" onClick={onReset}>
-            <RotateCcw /> Reset defaults
-          </button>
-          <button type="button" className="button primary" onClick={onClose}>
-            Done
-          </button>
-        </div>
+    <div className={`part-tile ${removed ? 'removed' : ''}`} title={part.description}>
+      <div className="part-head">
+        <strong>{part.name}</strong>
+        <span className={`part-tag ${affectsQuality ? 'quality' : 'neutral'}`}>
+          {affectsQuality ? 'Affects quality' : 'No skull effect'}
+        </span>
+      </div>
+      <div className="part-effects">
+        <span>
+          <SkullIcon variant="red" size={12} />
+          {formatSigned(part.red)}
+          <small>R</small>
+        </span>
+        <span>
+          <SkullIcon variant="white" size={12} />
+          {formatSigned(part.white)}
+          <small>W</small>
+        </span>
+        <span className="part-effect-note">
+          {affectsQuality ? 'while present' : 'removing changes nothing'}
+        </span>
+      </div>
+      <div className="part-actions">
+        <span className="part-state">{removed ? 'Removed' : 'In corpse'}</span>
+        <button
+          type="button"
+          className="part-button"
+          onClick={removed ? onRestore : onRemove}
+          aria-label={`${removed ? 'Restore' : 'Remove'} ${part.name}`}
+        >
+          {removed ? 'Restore' : 'Remove'}
+        </button>
       </div>
     </div>
   )
@@ -502,14 +389,19 @@ export function SimpleCorpseApp() {
   const [initial] = useState(loadStoredState)
   const [input, setInput] = useState<CorpseInput>(initial.input)
   const [settings, setSettings] = useState<SimpleSettings>(initial.settings)
-  const [settingsOpen, setSettingsOpen] = useState(false)
+  const [removedParts, setRemovedParts] = useState<OrganFamily[]>(initial.removedParts)
   const [copied, setCopied] = useState(false)
   const deferredInput = useDeferredValue(input)
   const deferredSettings = useDeferredValue(settings)
+  const deferredRemovedParts = useDeferredValue(removedParts)
 
+  const presentParts = useMemo(
+    () => PART_ORDER.filter((family) => !deferredRemovedParts.includes(family)),
+    [deferredRemovedParts],
+  )
   const computation = useMemo(
-    () => computePlan(deferredInput, deferredSettings),
-    [deferredInput, deferredSettings],
+    () => computePlan(deferredInput, deferredSettings, presentParts),
+    [deferredInput, deferredSettings, presentParts],
   )
   const current = useMemo(
     () =>
@@ -518,9 +410,10 @@ export function SimpleCorpseApp() {
           signedRed: input.red,
           signedWhite: input.white,
           freshness: input.freshness,
+          presentStandardFamilies: PART_ORDER.filter((family) => !removedParts.includes(family)),
         }).corpse,
       ),
-    [input.red, input.white, input.freshness],
+    [input.red, input.white, input.freshness, removedParts],
   )
 
   useEffect(() => {
@@ -528,33 +421,37 @@ export function SimpleCorpseApp() {
       localStorage.setItem(
         STORAGE_KEY,
         JSON.stringify({
-          version: 1,
+          version: 2,
           input,
           settings,
+          removedParts,
         } satisfies StoredSimpleState),
       )
     } catch {
       return
     }
-  }, [input, settings])
+  }, [input, settings, removedParts])
 
   const plan = computation.error || !computation.result ? null : computation.result.plan
-  const finalRed = plan?.final.displayedRed ?? current.displayedRed
+  const finalRed = plan?.final.displayedRed ?? input.red
   const finalWhite = plan?.final.totalWhite ?? current.totalWhite
   const maxGrave = plan?.final.maxGraveRating ?? 0
   const finalState = plan?.finalState ?? computation.prep
   const zombie = calculateZombieMetrics(finalState.corpse)
   const steps = useMemo(
-    () => (plan ? orderedDisplaySteps(computation.prep, plan, settings.useEnhancements) : []),
-    [computation.prep, plan, settings.useEnhancements],
+    () => (plan ? orderedDisplaySteps(computation.prep, plan, false) : []),
+    [computation.prep, plan],
   )
   const injections = steps.filter((step) => step.action.type === 'applyInjection').length
-  const sinShards = plan?.resourceUsage.sinShards ?? 0
   const whiteGain = finalWhite - (plan?.initial.totalWhite ?? current.totalWhite)
-  const isUpdating = deferredInput !== input || deferredSettings !== settings
+  const redRemoved = (plan?.initial.displayedRed ?? current.displayedRed) - finalRed
   const selectedInjectionCount = settings.injectionsEnabled
     ? INJECTIONS.filter((injection) => settings.available[injection.id]).length
     : 0
+  const isUpdating =
+    deferredInput !== input ||
+    deferredSettings !== settings ||
+    deferredRemovedParts !== removedParts
   const planStatus = plan
     ? plan.steps.length === 0
       ? 'Already prepared'
@@ -563,17 +460,63 @@ export function SimpleCorpseApp() {
         : 'Best plan found'
     : 'No plan available'
   const planModeText = !settings.injectionsEnabled
-    ? 'Organ removal only. Enable injections in settings for a stronger plan.'
+    ? 'Organ removal only. Enable injections for a stronger plan.'
     : selectedInjectionCount === 0
       ? 'Injection types are enabled, but none are selected. Organ removal only.'
       : 'Using the injection types you have marked as available.'
 
-  const updateInput = (patch: Partial<CorpseInput>) => {
+  const updateCount = (patch: Partial<Pick<CorpseInput, 'red' | 'white'>>) => {
     setInput((previous) => ({ ...previous, ...patch }))
+    if (removedParts.length > 0) setRemovedParts([])
+  }
+
+  const updateFreshness = (freshness: number) => {
+    setInput((previous) => ({ ...previous, freshness }))
+  }
+
+  const removePart = (family: OrganFamily) => {
+    if (removedParts.includes(family)) return
+    const part = PART_BY_FAMILY[family]
+    setInput((previous) => ({
+      ...previous,
+      red: clamp(previous.red - part.red, 0, 40),
+      white: clamp(previous.white - part.white, 0, 40),
+    }))
+    setRemovedParts((previous) => [...previous, family])
+  }
+
+  const restorePart = (family: OrganFamily) => {
+    if (!removedParts.includes(family)) return
+    const part = PART_BY_FAMILY[family]
+    setInput((previous) => ({
+      ...previous,
+      red: clamp(previous.red + part.red, 0, 40),
+      white: clamp(previous.white + part.white, 0, 40),
+    }))
+    setRemovedParts((previous) => previous.filter((candidate) => candidate !== family))
+  }
+
+  const restoreAllParts = () => {
+    if (removedParts.length === 0) return
+    setInput((previous) => {
+      let red = previous.red
+      let white = previous.white
+      for (const family of removedParts) {
+        const part = PART_BY_FAMILY[family]
+        red += part.red
+        white += part.white
+      }
+      return {
+        ...previous,
+        red: clamp(red, 0, 40),
+        white: clamp(white, 0, 40),
+      }
+    })
+    setRemovedParts([])
   }
 
   const copyPlan = async () => {
-    if (!plan || plan.steps.length === 0) return
+    if (!plan || steps.length === 0) return
     const lines = [
       'Graveyard Keeper corpse plan',
       `Start: ${plan.initial.displayedRed} red / ${plan.initial.totalWhite} white, ${Math.round(
@@ -611,15 +554,6 @@ export function SimpleCorpseApp() {
             <p>Corpse preparation, without the spreadsheet.</p>
           </div>
         </div>
-        <button
-          type="button"
-          className="icon-button settings-button"
-          aria-label="Open settings"
-          title="Settings"
-          onClick={() => setSettingsOpen(true)}
-        >
-          <Settings />
-        </button>
       </header>
 
       <main className="simple-main">
@@ -630,19 +564,21 @@ export function SimpleCorpseApp() {
                 <h2>Current corpse</h2>
                 <p>Enter the numbers shown on the corpse.</p>
               </div>
-              <span className="live-pill">Your input</span>
+              <span className="live-pill">
+                {removedParts.length > 0 ? `${removedParts.length} removed` : 'Your input'}
+              </span>
             </div>
             <div className="skull-input-row">
               <Counter
                 variant="red"
                 value={input.red}
-                onChange={(red) => updateInput({ red })}
+                onChange={(red) => updateCount({ red })}
                 label="Red skulls"
               />
               <Counter
                 variant="white"
                 value={input.white}
-                onChange={(white) => updateInput({ white })}
+                onChange={(white) => updateCount({ white })}
                 label="White skulls"
               />
             </div>
@@ -662,9 +598,7 @@ export function SimpleCorpseApp() {
                   max={100}
                   value={input.freshness}
                   onChange={(event) =>
-                    updateInput({
-                      freshness: clamp(Number(event.target.value) || 0, 0, 100),
-                    })
+                    updateFreshness(clamp(Number(event.target.value) || 0, 0, 100))
                   }
                   aria-label="Freshness percentage"
                 />
@@ -677,7 +611,7 @@ export function SimpleCorpseApp() {
               min={0}
               max={100}
               value={input.freshness}
-              onChange={(event) => updateInput({ freshness: Number(event.target.value) })}
+              onChange={(event) => updateFreshness(Number(event.target.value))}
               aria-label="Freshness slider"
             />
             <div className="range-scale">
@@ -716,8 +650,123 @@ export function SimpleCorpseApp() {
                 <span>Zombie efficiency</span>
                 <strong>{roundHalfEven(zombie.efficiencyPercent)}%</strong>
               </div>
+              <div className="capacity-row">
+                <label htmlFor="capacity-select">Grave decorations</label>
+                <select
+                  id="capacity-select"
+                  className="inline-select"
+                  value={settings.capacity}
+                  onChange={(event) =>
+                    setSettings({
+                      ...settings,
+                      capacity: Number(event.target.value) as Capacity,
+                    })
+                  }
+                >
+                  {CAPACITY_OPTIONS.map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {option.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
             </div>
             {isUpdating ? <span className="updating">Updating plan…</span> : null}
+          </section>
+        </div>
+
+        <div className="controls-grid">
+          <section className="simple-card parts-card">
+            <div className="card-heading">
+              <div>
+                <h2>Body parts</h2>
+                <p>Remove parts to update the corpse and the plan.</p>
+              </div>
+              <button
+                type="button"
+                className="mini-button"
+                onClick={restoreAllParts}
+                disabled={removedParts.length === 0}
+              >
+                <RotateCcw /> Restore all
+              </button>
+            </div>
+            <div className="parts-grid">
+              {PART_ORDER.map((family) => (
+                <PartTile
+                  key={family}
+                  family={family}
+                  removed={removedParts.includes(family)}
+                  onRemove={() => removePart(family)}
+                  onRestore={() => restorePart(family)}
+                />
+              ))}
+            </div>
+            <p className="part-footnote">
+              <Info />
+              Heart, brain and intestines are variable. Their combined contribution is already
+              included in the skull counts you entered, so this quick planner does not remove them
+              individually. Changing the skull counts directly treats the corpse as having all parts
+              again.
+            </p>
+          </section>
+
+          <section className="simple-card injections-card">
+            <div className="card-heading">
+              <div>
+                <h2>Injections</h2>
+                <p>Off by default. Enable only the fluids you have.</p>
+              </div>
+            </div>
+            <label className="master-toggle">
+              <input
+                type="checkbox"
+                checked={settings.injectionsEnabled}
+                onChange={(event) =>
+                  setSettings({ ...settings, injectionsEnabled: event.target.checked })
+                }
+              />
+              <span>Enable injections</span>
+            </label>
+            <p className="field-help">
+              {settings.injectionsEnabled
+                ? 'Each checked injection can be used once in the plan.'
+                : 'The plan currently uses only organ removal.'}
+            </p>
+            {settings.injectionsEnabled ? (
+              <div className="injection-grid">
+                {INJECTIONS.map((injection) => (
+                  <label className="injection-option" key={injection.id}>
+                    <input
+                      type="checkbox"
+                      checked={settings.available[injection.id]}
+                      onChange={(event) =>
+                        setSettings({
+                          ...settings,
+                          available: {
+                            ...settings.available,
+                            [injection.id]: event.target.checked,
+                          },
+                        })
+                      }
+                    />
+                    <span>{injection.name}</span>
+                    <small>
+                      {injection.red >= 0 ? '+' : ''}
+                      {injection.red}R / {injection.white >= 0 ? '+' : ''}
+                      {injection.white}W
+                    </small>
+                  </label>
+                ))}
+              </div>
+            ) : null}
+            {settings.injectionsEnabled ? (
+              <p className="field-help">
+                {selectedInjectionCount === 0
+                  ? 'No injection types are selected, so the plan uses organ removal only.'
+                  : 'Unchecked injections are never recommended.'}
+              </p>
+            ) : null}
           </section>
         </div>
 
@@ -743,7 +792,7 @@ export function SimpleCorpseApp() {
               <div>
                 <strong>No preparation needed.</strong>
                 <p>
-                  With these procedures and decoration target, this corpse is already as useful as
+                  With the current parts and injection settings, this corpse is already as useful as
                   it can be.
                 </p>
               </div>
@@ -798,8 +847,8 @@ export function SimpleCorpseApp() {
             <p>{injections === 1 ? 'Injection' : 'Injections'}</p>
           </div>
           <div className="summary-card">
-            <strong>{sinShards}</strong>
-            <p>Sin Shards</p>
+            <strong>{redRemoved}</strong>
+            <p>Red skulls removed</p>
           </div>
         </div>
 
@@ -808,18 +857,6 @@ export function SimpleCorpseApp() {
           <span>Your data stays in this browser.</span>
         </footer>
       </main>
-
-      {settingsOpen ? (
-        <SettingsDialog
-          settings={settings}
-          onChange={setSettings}
-          onClose={() => setSettingsOpen(false)}
-          onReset={() => {
-            setInput({ ...DEFAULT_INPUT })
-            setSettings(structuredClone(DEFAULT_SETTINGS))
-          }}
-        />
-      ) : null}
     </div>
   )
 }

@@ -28,7 +28,7 @@ src/
   App.tsx                    renders the single corpse-processing page
   main.tsx                   React entry and service-worker registration
   simple/
-    SimpleCorpseApp.tsx      page, inputs, settings dialog, plan presentation
+    SimpleCorpseApp.tsx      page, inputs, body parts, injections, plan presentation
     simple.css               single-page visual system and responsive rules
   components/
     SkullIcon.tsx            original SVG skull and brand mark
@@ -49,19 +49,21 @@ src/
 ## User flow
 
 1. Inputs start at 4 red / 5 white / 100% fresh.
-2. Changing a count, freshness or settings value updates state.
+2. Changing a count, freshness, body-part state or injection availability updates state.
 3. A deferred value keeps number typing responsive.
-4. `computePlan` builds a quick-mode corpse with the visible counts, available injection stock and optional Sin Shards.
+4. `computePlan` builds a quick-mode corpse with the visible counts, current standard-part presence and current injection stock.
 5. Injections are off by default, so the first search uses organ removal only. Enabling the master switch supplies stock only for the individual injection types that are checked.
 6. The optimizer searches for the highest max grave rating using the selected decoration capacity.
 7. The page displays:
    - editable current corpse,
    - optimized red/white counts,
    - max grave rating and zombie efficiency,
+   - body parts with quality effects and Remove/Restore controls,
+   - inline injection controls,
    - ordered steps with per-step counts,
-   - white gain, injections and Sin Shards,
+   - white gain, injections and red skulls removed,
    - copy-plan action.
-8. Inputs and settings are saved to `localStorage` on change.
+8. Inputs and state are saved to `localStorage` on change.
 
 The page computes synchronously with a small search budget. The standard case is 4,096 states and roughly 80ms locally, so no network or loading state is needed. A deferred render is used for typing smoothness.
 
@@ -82,13 +84,13 @@ Injection legality is checked against the state immediately before each step. Th
 ## Simple mode constraints
 
 - Full, unmodified corpse assumed.
-- `allowInsertions` is false unless organ enhancement is enabled.
-- Injections are disabled at the settings level by default. The UI passes zero stock for every injection until the master switch and individual injection checkboxes allow them.
-- No temporary organ replacement loop in the simple UI.
+- `allowInsertions` is false; no temporary organ replacement loop in the simple UI.
+- Organ enhancement is not exposed; the UI always sends zero Sin Shards.
+- Injections are disabled by default. The UI passes zero stock for every injection until the master switch and individual injection checkboxes allow them.
 - The UI optimises burial quality; zombie efficiency is shown for the resulting corpse.
 - Step reordering: if a plan contains only injections and extractions, the UI tests a canonical injection-first order against the initial corpse. If legal and it reaches the same final counts, that familiar order is displayed. Otherwise the search order is kept.
 
-## Settings and persistence
+## State and persistence
 
 `localStorage` key: `gkc:simple-v1`.
 
@@ -101,19 +103,18 @@ Stored shape:
   settings: {
     capacity: 12 | 16 | 26,
     injectionsEnabled: boolean,
-    available: Record<InjectionId, boolean>,
-    useEnhancements: boolean,
-    sinShards: number
-  }
+    available: Record<InjectionId, boolean>
+  },
+  removedParts: OrganFamily[]
 }
 ```
 
-Values are sanitised on load; invalid data falls back to defaults. There is no import/export or multi-save UI in the simplified version.
+Values are sanitised on load; invalid data falls back to defaults. Removing a body part changes the stored skull counts and part list; editing the counts directly resets the part list to all present. There is no import/export or multi-save UI.
 
 ## Search and performance
 
 - Uniform-cost search over legal operations.
-- State includes signed part totals, tray, injections, freshness, stock and Sin Shards.
+- State includes signed part totals, tray, injections and freshness.
 - Deduplication prevents reversible loops.
 - Search limits protect the UI.
 - Results report optimal or best-found status in the page.
@@ -138,5 +139,5 @@ Values are sanitised on load; invalid data falls back to defaults. There is no i
 ## Verification
 
 - 83 domain tests across grave scoring, freshness, signed arithmetic, autopsy, embalming, enhancement, zombies and optimization.
-- 14 Playwright runs covering the organ-only default, enabling/disabling injections, recalculations, settings, persistence, clipboard, mobile layout and console errors.
+- 14 Playwright runs covering the organ-only default, body-part removal/restoration, enabling/disabling injections, recalculations, persistence, clipboard, mobile layout and console errors.
 - Game implementation evidence is recorded in `docs/game-mechanics.md`.
