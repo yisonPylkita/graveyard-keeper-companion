@@ -14,14 +14,16 @@ The app is intentionally a single corpse-preparation screen. There are no tabs o
 - Maximum grave rating at 12/16/26 decoration capacity.
 - Zombie efficiency for the optimized corpse.
 - White skull gain, injection count and red skulls removed.
-- Copy-to-clipboard preparation plan.
-- Inline body-part list showing red/white contributions, quality-effect labels, Remove/Restore controls and a variable-organ note.
-- Inline master injection switch (off by default), individual injection checkboxes and decoration capacity selector.
+- Copy-to-clipboard preparation plan with confirmation.
+- Illustrated parchment ledger with self-hosted Alegreya and Cinzel typography.
+- Inline body-part table showing red/white effects when removed, Allow permissions and In plan markers, plus a variable-organ note.
+- Inline master injection switch (off by default), all eight injection checkboxes and a segmented decoration capacity selector.
 - Default organ-removal-only plan, safe for players who have not unlocked embalming yet.
-- Input/part/injection/capacity persistence in `localStorage`.
+- Input/removal-permission/injection/capacity persistence in `localStorage`.
 - Responsive single-page design and optional offline caching.
 - GitHub Pages deployment through Actions.
 - Injection recommendations are gated behind the inline master switch; the default plan never assumes embalming access.
+- No organ or body-part restore controls or restoration workflow.
 
 ### Deliberately not included now
 
@@ -37,7 +39,7 @@ The underlying domain retains tested mechanics for broader use, but the UI is in
 ## Verification
 
 - 83 unit/domain tests passing.
-- 14 Playwright E2E runs passing across desktop Chrome and mobile emulation.
+- 16 Playwright E2E runs passing across desktop Chrome and mobile emulation.
 - `npm run typecheck`, `npm run lint`, `npm run test`, `npm run test:e2e` and `npm run build` pass.
 - Live deployment verified on GitHub Pages.
 - No browser console errors in verification runs.
@@ -50,7 +52,8 @@ The underlying domain retains tested mechanics for broader use, but the UI is in
 
 ## Known limitations
 
-- Assumes a complete unmodified corpse; hidden signed values are not exposed in the simple input.
+- Assumes a complete, unmodified corpse; hidden signed values are not exposed in the simple input.
+- Body-part Allow controls are planning permissions. They do not mutate the corpse counts and there is no restore workflow.
 - Plan maximises burial rating at the chosen decoration capacity; it does not offer a separate zombie-optimized plan.
 - Temporary organ removal/reinsertion and Better Save Soul enhancement are not exposed in this simplified interface.
 - Restore has conflicting community descriptions; +50 freshness points plus decay-multiplier halving is implemented.
@@ -60,4 +63,4 @@ The underlying domain retains tested mechanics for broader use, but the UI is in
 
 ## Possible next step
 
-If requested later, add one simple **Graveyard** tab that stores the corpses the player has buried and shows their current grave contributions. It should remain separate from the single-purpose corpse planner shown now.
+None currently. The product remains one focused corpse-preparation ledger.

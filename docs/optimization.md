@@ -64,7 +64,7 @@ The engine accepts editable weights. The current simplified UI uses the defaults
 
 ## Injection availability in the simple UI
 
-The simplified page disables injections by default. It supplies injection stock only when the user enables the inline master switch and leaves the individual type checked. It also passes the current standard-part presence so manually removed parts are not removed twice. This keeps the default plan limited to organ removal for early-game players. The engine itself remains unaware of UI defaults; it simply receives zero or non-zero stock and the current body representation. Organ enhancement is not exposed in the simplified UI.
+The simplified page disables injections by default. It supplies injection stock only when the user enables the inline master switch and leaves the individual type checked. For body parts, it passes only the parts marked **Allow** as present in the planning corpse. Unchecked parts are absent from the search but remain baked into the unresolved skull balance, so their contribution is never deducted twice and the visible corpse counts stay intact. This keeps the default plan limited to organ removal for early-game players. The engine itself remains unaware of UI defaults; it simply receives zero or non-zero stock and the current body representation. Organ enhancement is not exposed in the simplified UI.
 
 ## Quick mode and important organs
 

@@ -1,5 +1,5 @@
-import { useDeferredValue, useEffect, useId, useMemo, useState } from 'react'
-import { Check, Copy, Info, Minus, Plus, RotateCcw } from 'lucide-react'
+import { useDeferredValue, useEffect, useId, useMemo, useState, type CSSProperties } from 'react'
+import { AlertTriangle, Check, Minus, Plus } from 'lucide-react'
 import { DLC_DECORATION_MAXIMA } from '../data/decorations'
 import { INJECTIONS, PART_BY_FAMILY, STANDARD_FAMILIES } from '../data/parts'
 import type { InjectionId, OrganFamily } from '../domain/types'
@@ -16,6 +16,19 @@ import { calculateZombieMetrics } from '../domain/zombies'
 import { optimizePreparation, type OptimizationResult } from '../domain/optimization'
 import { clamp, formatSigned, roundHalfEven } from '../domain/utils'
 import { SkullIcon } from '../components/SkullIcon'
+import {
+  CheckSeal,
+  ChurchArt,
+  ClipboardArt,
+  CornerFlourish,
+  Flourish,
+  FreshnessArt,
+  GraveArt,
+  InjectionArt,
+  PartArt,
+  TransformationArrow,
+  ZombieArt,
+} from './ledger-art'
 
 type Capacity = 12 | 16 | 26
 
@@ -35,10 +48,10 @@ interface StoredSimpleState {
   version: number
   input: CorpseInput
   settings: SimpleSettings
-  removedParts: OrganFamily[]
+  allowedRemovals: OrganFamily[]
 }
 
-const STORAGE_KEY = 'gkc:simple-v1'
+const STORAGE_KEY = 'gkc:keeper-ledger-v1'
 
 const DEFAULT_INPUT: CorpseInput = {
   red: 4,
@@ -55,17 +68,13 @@ const DEFAULT_SETTINGS: SimpleSettings = {
   >,
 }
 
+const PART_ORDER: OrganFamily[] = [...STANDARD_FAMILIES]
+
 const CAPACITY_OPTIONS = DLC_DECORATION_MAXIMA.map((tier) => ({
   value: tier.total,
-  label:
-    tier.id === 'base'
-      ? 'Base game — 12'
-      : tier.id === 'gameOfCrone'
-        ? 'Game of Crone — 16'
-        : 'Better Save Soul — 26',
+  short: tier.id === 'base' ? 'Base' : tier.id === 'gameOfCrone' ? 'Crone' : 'Soul',
+  full: tier.label,
 }))
-
-const PART_ORDER: OrganFamily[] = [...STANDARD_FAMILIES]
 
 const INJECTION_ORDER = new Map(
   INJECTIONS.map((injection, index) => [injection.id, index] as const),
@@ -99,43 +108,37 @@ function sanitizeSettings(value: unknown): SimpleSettings {
   }
 }
 
-function sanitizeRemovedParts(value: unknown): OrganFamily[] {
-  if (!Array.isArray(value)) return []
-  return [
-    ...new Set(
-      value.filter((family): family is OrganFamily =>
-        STANDARD_FAMILIES.includes(family as OrganFamily),
-      ),
+function sanitizeAllowedRemovals(value: unknown): OrganFamily[] {
+  if (!Array.isArray(value)) return [...PART_ORDER]
+  const allowed = new Set(
+    value.filter((family): family is OrganFamily =>
+      STANDARD_FAMILIES.includes(family as OrganFamily),
     ),
-  ]
+  )
+  return PART_ORDER.filter((family) => allowed.has(family))
 }
 
 function loadStoredState(): {
   input: CorpseInput
   settings: SimpleSettings
-  removedParts: OrganFamily[]
+  allowedRemovals: OrganFamily[]
 } {
+  const fallback = {
+    input: { ...DEFAULT_INPUT },
+    settings: structuredClone(DEFAULT_SETTINGS),
+    allowedRemovals: [...PART_ORDER],
+  }
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
-    if (!raw) {
-      return {
-        input: { ...DEFAULT_INPUT },
-        settings: structuredClone(DEFAULT_SETTINGS),
-        removedParts: [],
-      }
-    }
+    if (!raw) return fallback
     const parsed = JSON.parse(raw) as Partial<StoredSimpleState>
     return {
       input: sanitizeInput(parsed.input),
       settings: sanitizeSettings(parsed.settings),
-      removedParts: sanitizeRemovedParts(parsed.removedParts),
+      allowedRemovals: sanitizeAllowedRemovals(parsed.allowedRemovals),
     }
   } catch {
-    return {
-      input: { ...DEFAULT_INPUT },
-      settings: structuredClone(DEFAULT_SETTINGS),
-      removedParts: [],
-    }
+    return fallback
   }
 }
 
@@ -148,7 +151,7 @@ interface PlanComputation {
 function computePlan(
   input: CorpseInput,
   settings: SimpleSettings,
-  presentParts: OrganFamily[],
+  allowedRemovals: OrganFamily[],
 ): PlanComputation {
   const stock = Object.fromEntries(
     INJECTIONS.map((injection) => [
@@ -160,7 +163,7 @@ function computePlan(
     signedRed: input.red,
     signedWhite: input.white,
     freshness: input.freshness,
-    presentStandardFamilies: presentParts,
+    presentStandardFamilies: allowedRemovals,
     resources: {
       injections: stock,
       sinShards: 0,
@@ -280,7 +283,29 @@ function skullLabel(count: number, colour: string): string {
   return `${count} ${colour} skull${count === 1 ? '' : 's'}`
 }
 
-function Counter({
+function injectionEffectLabel(injection: (typeof INJECTIONS)[number]): string {
+  if (injection.freshnessEffect === 'restore') return '+50 freshness'
+  if (injection.freshnessEffect === 'preserve') return 'stops decay'
+  const parts: string[] = []
+  if (injection.red !== 0) parts.push(`${formatSigned(injection.red)} R`)
+  if (injection.white !== 0) parts.push(`${formatSigned(injection.white)} W`)
+  return parts.join(' · ') || 'no skull change'
+}
+
+function effectTone(colour: 'red' | 'white', value: number): string {
+  if (value === 0) return 'neutral'
+  return (colour === 'red' ? value < 0 : value > 0) ? 'good' : 'bad'
+}
+
+function actionArt(action: PreparationAction) {
+  if (action.type === 'extract') return <PartArt family={action.family} size={27} />
+  if (action.type === 'applyInjection') return <InjectionArt id={action.injectionId} size={27} />
+  if (action.type === 'insert') return <PartArt family="flesh" size={27} />
+  if (action.type === 'enhance') return <SkullIcon variant="white" size={25} />
+  return <AlertTriangle size={23} />
+}
+
+function SkullCounter({
   variant,
   value,
   onChange,
@@ -293,94 +318,142 @@ function Counter({
 }) {
   const inputId = useId()
   return (
-    <div className={`counter ${variant}`}>
-      <SkullIcon variant={variant} size={38} label={label} />
-      <button
-        type="button"
-        className="counter-step"
-        onClick={() => onChange(clamp(value - 1, 0, 40))}
-        aria-label={`Decrease ${label}`}
-        disabled={value <= 0}
-      >
-        <Minus />
-      </button>
-      <label className="sr-only" htmlFor={inputId}>
-        {label}
-      </label>
-      <input
-        id={inputId}
-        className="counter-input"
-        type="number"
-        inputMode="numeric"
-        min={0}
-        max={40}
-        value={value}
-        onChange={(event) => {
-          const next = Number(event.target.value)
-          onChange(Number.isFinite(next) ? clamp(next, 0, 40) : 0)
-        }}
-        aria-label={label}
-      />
-      <button
-        type="button"
-        className="counter-step"
-        onClick={() => onChange(clamp(value + 1, 0, 40))}
-        aria-label={`Increase ${label}`}
-        disabled={value >= 40}
-      >
-        <Plus />
-      </button>
+    <div className={`skull-counter ${variant}`}>
+      <SkullIcon variant={variant} size={52} />
+      <div className="skull-counter-main">
+        <label htmlFor={inputId}>{variant === 'red' ? 'Red' : 'White'}</label>
+        <input
+          id={inputId}
+          type="number"
+          inputMode="numeric"
+          min={0}
+          max={40}
+          value={value}
+          onChange={(event) => {
+            const next = Number(event.target.value)
+            onChange(Number.isFinite(next) ? clamp(next, 0, 40) : 0)
+          }}
+          aria-label={label}
+        />
+      </div>
+      <div className="counter-stepper">
+        <button
+          type="button"
+          onClick={() => onChange(clamp(value - 1, 0, 40))}
+          aria-label={`Decrease ${label}`}
+          disabled={value <= 0}
+        >
+          <Minus />
+        </button>
+        <button
+          type="button"
+          onClick={() => onChange(clamp(value + 1, 0, 40))}
+          aria-label={`Increase ${label}`}
+          disabled={value >= 40}
+        >
+          <Plus />
+        </button>
+      </div>
     </div>
   )
 }
 
-function PartTile({
+function StatRow({
+  icon,
+  label,
+  detail,
+  value,
+  tone = 'neutral',
+}: {
+  icon: React.ReactNode
+  label: string
+  detail?: string
+  value: string
+  tone?: 'positive' | 'negative' | 'neutral'
+}) {
+  return (
+    <div className="stat-row">
+      <span className="stat-icon">{icon}</span>
+      <span className="stat-copy">
+        <span>{label}</span>
+        {detail ? <small>{detail}</small> : null}
+      </span>
+      <strong className={`stat-value ${tone}`}>{value}</strong>
+    </div>
+  )
+}
+
+function SectionBar({
+  id,
+  children,
+  meta,
+}: {
+  id: string
+  children: React.ReactNode
+  meta?: React.ReactNode
+}) {
+  return (
+    <div className="section-bar">
+      <h2 id={id}>
+        <span className="bar-ornament" aria-hidden="true" />
+        {children}
+      </h2>
+      {meta ? <span className="section-meta">{meta}</span> : null}
+    </div>
+  )
+}
+
+function PartRow({
   family,
-  removed,
-  onRemove,
-  onRestore,
+  allowed,
+  inPlan,
+  onToggle,
 }: {
   family: OrganFamily
-  removed: boolean
-  onRemove: () => void
-  onRestore: () => void
+  allowed: boolean
+  inPlan: boolean
+  onToggle: () => void
 }) {
   const part = PART_BY_FAMILY[family]
-  const affectsQuality = family !== 'bone'
+  const redEffect = -part.red
+  const whiteEffect = -part.white
   return (
-    <div className={`part-tile ${removed ? 'removed' : ''}`} title={part.description}>
-      <div className="part-head">
-        <strong>{part.name}</strong>
-        <span className={`part-tag ${affectsQuality ? 'quality' : 'neutral'}`}>
-          {affectsQuality ? 'Affects quality' : 'No skull effect'}
+    <div className={`part-row ${inPlan ? 'is-planned' : ''} ${allowed ? '' : 'is-kept'}`}>
+      <span className="part-icon">
+        <PartArt family={family} size={27} />
+      </span>
+      <span className="part-name">
+        {part.name}
+        {inPlan ? <span className="plan-flag">In plan</span> : null}
+      </span>
+      <span
+        className={`part-effect ${effectTone('red', redEffect)}`}
+        aria-label={`${formatSigned(redEffect)} red skulls if removed`}
+        title={`${formatSigned(redEffect)} red skulls if removed`}
+      >
+        <SkullIcon variant="red" size={16} />
+        <b>{formatSigned(redEffect)}</b>
+      </span>
+      <span
+        className={`part-effect ${effectTone('white', whiteEffect)}`}
+        aria-label={`${formatSigned(whiteEffect)} white skulls if removed`}
+        title={`${formatSigned(whiteEffect)} white skulls if removed`}
+      >
+        <SkullIcon variant="white" size={16} />
+        <b>{formatSigned(whiteEffect)}</b>
+      </span>
+      <label className={`allow-toggle ${allowed ? 'is-on' : ''}`}>
+        <input
+          type="checkbox"
+          checked={allowed}
+          onChange={onToggle}
+          aria-label={`Allow removing ${part.name}`}
+        />
+        <span className="allow-box" aria-hidden="true">
+          {allowed ? <Check /> : null}
         </span>
-      </div>
-      <div className="part-effects">
-        <span>
-          <SkullIcon variant="red" size={12} />
-          {formatSigned(part.red)}
-          <small>R</small>
-        </span>
-        <span>
-          <SkullIcon variant="white" size={12} />
-          {formatSigned(part.white)}
-          <small>W</small>
-        </span>
-        <span className="part-effect-note">
-          {affectsQuality ? 'while present' : 'removing changes nothing'}
-        </span>
-      </div>
-      <div className="part-actions">
-        <span className="part-state">{removed ? 'Removed' : 'In corpse'}</span>
-        <button
-          type="button"
-          className="part-button"
-          onClick={removed ? onRestore : onRemove}
-          aria-label={`${removed ? 'Restore' : 'Remove'} ${part.name}`}
-        >
-          {removed ? 'Restore' : 'Remove'}
-        </button>
-      </div>
+        <span>Allow</span>
+      </label>
     </div>
   )
 }
@@ -389,19 +462,15 @@ export function SimpleCorpseApp() {
   const [initial] = useState(loadStoredState)
   const [input, setInput] = useState<CorpseInput>(initial.input)
   const [settings, setSettings] = useState<SimpleSettings>(initial.settings)
-  const [removedParts, setRemovedParts] = useState<OrganFamily[]>(initial.removedParts)
+  const [allowedRemovals, setAllowedRemovals] = useState<OrganFamily[]>(initial.allowedRemovals)
   const [copied, setCopied] = useState(false)
   const deferredInput = useDeferredValue(input)
   const deferredSettings = useDeferredValue(settings)
-  const deferredRemovedParts = useDeferredValue(removedParts)
+  const deferredAllowedRemovals = useDeferredValue(allowedRemovals)
 
-  const presentParts = useMemo(
-    () => PART_ORDER.filter((family) => !deferredRemovedParts.includes(family)),
-    [deferredRemovedParts],
-  )
   const computation = useMemo(
-    () => computePlan(deferredInput, deferredSettings, presentParts),
-    [deferredInput, deferredSettings, presentParts],
+    () => computePlan(deferredInput, deferredSettings, deferredAllowedRemovals),
+    [deferredInput, deferredSettings, deferredAllowedRemovals],
   )
   const current = useMemo(
     () =>
@@ -410,10 +479,9 @@ export function SimpleCorpseApp() {
           signedRed: input.red,
           signedWhite: input.white,
           freshness: input.freshness,
-          presentStandardFamilies: PART_ORDER.filter((family) => !removedParts.includes(family)),
         }).corpse,
       ),
-    [input.red, input.white, input.freshness, removedParts],
+    [input.red, input.white, input.freshness],
   )
 
   useEffect(() => {
@@ -421,16 +489,16 @@ export function SimpleCorpseApp() {
       localStorage.setItem(
         STORAGE_KEY,
         JSON.stringify({
-          version: 2,
+          version: 1,
           input,
           settings,
-          removedParts,
+          allowedRemovals,
         } satisfies StoredSimpleState),
       )
     } catch {
       return
     }
-  }, [input, settings, removedParts])
+  }, [input, settings, allowedRemovals])
 
   const plan = computation.error || !computation.result ? null : computation.result.plan
   const finalRed = plan?.final.displayedRed ?? input.red
@@ -445,92 +513,77 @@ export function SimpleCorpseApp() {
   const injections = steps.filter((step) => step.action.type === 'applyInjection').length
   const whiteGain = finalWhite - (plan?.initial.totalWhite ?? current.totalWhite)
   const redRemoved = (plan?.initial.displayedRed ?? current.displayedRed) - finalRed
+  const plannedRemovals = useMemo(
+    () =>
+      new Set(
+        plan?.steps
+          .filter((step) => step.action.type === 'extract')
+          .map((step) => (step.action.type === 'extract' ? step.action.family : null))
+          .filter((family): family is OrganFamily => family !== null) ?? [],
+      ),
+    [plan],
+  )
   const selectedInjectionCount = settings.injectionsEnabled
     ? INJECTIONS.filter((injection) => settings.available[injection.id]).length
     : 0
   const isUpdating =
     deferredInput !== input ||
     deferredSettings !== settings ||
-    deferredRemovedParts !== removedParts
-  const planStatus = plan
-    ? plan.steps.length === 0
-      ? 'Already prepared'
+    deferredAllowedRemovals !== allowedRemovals
+  const planStatus = !plan
+    ? 'No plan available'
+    : plan.steps.length === 0
+      ? 'Already at its best'
       : computation.result?.proven
         ? 'Optimal plan'
         : 'Best plan found'
-    : 'No plan available'
   const planModeText = !settings.injectionsEnabled
     ? 'Organ removal only. Enable injections for a stronger plan.'
     : selectedInjectionCount === 0
-      ? 'Injection types are enabled, but none are selected. Organ removal only.'
-      : 'Using the injection types you have marked as available.'
+      ? 'No injections selected. The plan uses removal options only.'
+      : 'Uses the selected fluids and permitted removals.'
+  const allowedCount = allowedRemovals.length
 
   const updateCount = (patch: Partial<Pick<CorpseInput, 'red' | 'white'>>) => {
     setInput((previous) => ({ ...previous, ...patch }))
-    if (removedParts.length > 0) setRemovedParts([])
   }
 
   const updateFreshness = (freshness: number) => {
     setInput((previous) => ({ ...previous, freshness }))
   }
 
-  const removePart = (family: OrganFamily) => {
-    if (removedParts.includes(family)) return
-    const part = PART_BY_FAMILY[family]
-    setInput((previous) => ({
-      ...previous,
-      red: clamp(previous.red - part.red, 0, 40),
-      white: clamp(previous.white - part.white, 0, 40),
-    }))
-    setRemovedParts((previous) => [...previous, family])
+  const toggleAllowedRemoval = (family: OrganFamily) => {
+    setAllowedRemovals((previous) =>
+      previous.includes(family)
+        ? previous.filter((candidate) => candidate !== family)
+        : PART_ORDER.filter((candidate) => candidate === family || previous.includes(candidate)),
+    )
   }
 
-  const restorePart = (family: OrganFamily) => {
-    if (!removedParts.includes(family)) return
-    const part = PART_BY_FAMILY[family]
-    setInput((previous) => ({
-      ...previous,
-      red: clamp(previous.red + part.red, 0, 40),
-      white: clamp(previous.white + part.white, 0, 40),
-    }))
-    setRemovedParts((previous) => previous.filter((candidate) => candidate !== family))
-  }
-
-  const restoreAllParts = () => {
-    if (removedParts.length === 0) return
-    setInput((previous) => {
-      let red = previous.red
-      let white = previous.white
-      for (const family of removedParts) {
-        const part = PART_BY_FAMILY[family]
-        red += part.red
-        white += part.white
-      }
-      return {
-        ...previous,
-        red: clamp(red, 0, 40),
-        white: clamp(white, 0, 40),
-      }
-    })
-    setRemovedParts([])
+  const selectCapacity = (capacity: Capacity) => {
+    setSettings((previous) => ({ ...previous, capacity }))
   }
 
   const copyPlan = async () => {
-    if (!plan || steps.length === 0) return
+    if (!plan) return
     const lines = [
       'Graveyard Keeper corpse plan',
       `Start: ${plan.initial.displayedRed} red / ${plan.initial.totalWhite} white, ${Math.round(
         plan.initial.freshness,
       )}% freshness`,
       '',
-      ...steps.map(
-        (step, index) =>
-          `${index + 1}. ${step.label}${step.delta ? ` (${step.delta})` : ''} → ${step.red} red / ${step.white} white`,
-      ),
+      ...(steps.length > 0
+        ? steps.map(
+            (step, index) =>
+              `${index + 1}. ${step.label}${step.delta ? ` (${step.delta})` : ''} → ${step.red} red / ${step.white} white`,
+          )
+        : ['No preparation needed.']),
       '',
       `Finish: ${finalRed} red / ${finalWhite} white`,
       `Maximum grave rating: ${maxGrave >= 0 ? '+' : ''}${maxGrave}`,
       `Zombie efficiency: ${roundHalfEven(zombie.efficiencyPercent)}%`,
+      `Injections used: ${injections}`,
+      `Red skulls removed: ${redRemoved}`,
     ]
     const text = lines.join('\n')
     try {
@@ -543,320 +596,406 @@ export function SimpleCorpseApp() {
   }
 
   return (
-    <div className="simple-shell">
-      <header className="simple-header">
-        <div className="simple-brand">
-          <div className="brand-emblem">
-            <SkullIcon variant="white" size={25} />
-          </div>
-          <div>
-            <h1>Graveyard Keeper Companion</h1>
-            <p>Corpse preparation, without the spreadsheet.</p>
-          </div>
-        </div>
-      </header>
+    <div className="ledger-page">
+      <article className="ledger" aria-labelledby="ledger-title">
+        <CornerFlourish className="corner corner-nw" />
+        <CornerFlourish className="corner corner-ne" />
+        <CornerFlourish className="corner corner-sw" />
+        <CornerFlourish className="corner corner-se" />
 
-      <main className="simple-main">
-        <div className="corpse-grid">
-          <section className="simple-card current-card">
-            <div className="card-heading">
-              <div>
-                <h2>Current corpse</h2>
-                <p>Enter the numbers shown on the corpse.</p>
+        <header className="ledger-header">
+          <div className="header-brand">
+            <ChurchArt />
+            <p className="app-name">Graveyard Keeper Companion</p>
+          </div>
+          <div className="header-title">
+            <h1 id="ledger-title">Keeper’s Ledger</h1>
+            <Flourish className="title-flourish" />
+          </div>
+          <p className="header-subtitle">
+            Corpse Preparation
+            <span>Calculator</span>
+          </p>
+        </header>
+        <div className="header-rule" aria-hidden="true">
+          <span />
+          <i />
+          <span />
+        </div>
+
+        <main className="ledger-main">
+          <section className="summary-band" aria-label="Corpse comparison and forecast">
+            <div className="summary-panel before-panel">
+              <div className="panel-heading">
+                <h2>
+                  Before <span>(Input)</span>
+                </h2>
+                <span className="panel-aside">From the donkey</span>
               </div>
-              <span className="live-pill">
-                {removedParts.length > 0 ? `${removedParts.length} removed` : 'Your input'}
-              </span>
-            </div>
-            <div className="skull-input-row">
-              <Counter
-                variant="red"
-                value={input.red}
-                onChange={(red) => updateCount({ red })}
-                label="Red skulls"
-              />
-              <Counter
-                variant="white"
-                value={input.white}
-                onChange={(white) => updateCount({ white })}
-                label="White skulls"
-              />
-            </div>
-            <div className="freshness-row">
-              <div>
-                <span className="field-label">Freshness</span>
-                <span className="freshness-lost">
-                  {current.freshness.greenSkulls > 0
-                    ? `${current.freshness.greenSkulls} white lost to decay`
-                    : 'No decay loss'}
-                </span>
+              <div className="skull-counters">
+                <SkullCounter
+                  variant="red"
+                  value={input.red}
+                  onChange={(red) => updateCount({ red })}
+                  label="Red skulls"
+                />
+                <SkullCounter
+                  variant="white"
+                  value={input.white}
+                  onChange={(white) => updateCount({ white })}
+                  label="White skulls"
+                />
               </div>
-              <div className="freshness-value">
+              <div className="freshness-block">
+                <div className="freshness-top">
+                  <label htmlFor="freshness-percent">
+                    <FreshnessArt />
+                    Freshness
+                  </label>
+                  <span className={current.freshness.greenSkulls > 0 ? 'decay-note' : ''}>
+                    {current.freshness.greenSkulls > 0
+                      ? `${current.freshness.greenSkulls} white lost to decay`
+                      : 'No decay loss'}
+                  </span>
+                  <span className="freshness-number">
+                    <input
+                      id="freshness-percent"
+                      type="number"
+                      min={0}
+                      max={100}
+                      value={input.freshness}
+                      onChange={(event) =>
+                        updateFreshness(clamp(Number(event.target.value) || 0, 0, 100))
+                      }
+                      aria-label="Freshness percentage"
+                    />
+                    <span>%</span>
+                  </span>
+                </div>
                 <input
-                  type="number"
+                  className="freshness-slider"
+                  type="range"
                   min={0}
                   max={100}
                   value={input.freshness}
-                  onChange={(event) =>
-                    updateFreshness(clamp(Number(event.target.value) || 0, 0, 100))
-                  }
-                  aria-label="Freshness percentage"
+                  onChange={(event) => updateFreshness(Number(event.target.value))}
+                  aria-label="Freshness slider"
+                  style={{ '--freshness': `${input.freshness}%` } as CSSProperties}
                 />
-                <span>%</span>
+                <div className="range-scale" aria-hidden="true">
+                  <span>0%</span>
+                  <span>100%</span>
+                </div>
               </div>
             </div>
-            <input
-              className="simple-range"
-              type="range"
-              min={0}
-              max={100}
-              value={input.freshness}
-              onChange={(event) => updateFreshness(Number(event.target.value))}
-              aria-label="Freshness slider"
-            />
-            <div className="range-scale">
-              <span>0%</span>
-              <span>100%</span>
-            </div>
-          </section>
 
-          <section className={`simple-card optimized-card ${isUpdating ? 'is-updating' : ''}`}>
-            <div className="card-heading">
-              <div>
-                <h2>Optimized corpse</h2>
-                <p>{planStatus}</p>
-              </div>
-              {plan?.steps.length ? <span className="optimal-pill">Best use</span> : null}
+            <div className="transformation" aria-hidden="true">
+              <TransformationArrow />
             </div>
-            <div className="skull-result-row">
-              <div className="result-counter red">
-                <SkullIcon variant="red" size={38} label={skullLabel(finalRed, 'red')} />
-                <strong>{finalRed}</strong>
-              </div>
-              <div className="result-counter">
-                <SkullIcon variant="white" size={38} label={skullLabel(finalWhite, 'white')} />
-                <strong>{finalWhite}</strong>
-              </div>
-            </div>
-            <div className="result-rows">
-              <div className="result-row">
-                <span>Maximum grave rating</span>
-                <strong className="green-text">
-                  {maxGrave > 0 ? '+' : ''}
-                  {maxGrave}
-                </strong>
-              </div>
-              <div className="result-row">
-                <span>Zombie efficiency</span>
-                <strong>{roundHalfEven(zombie.efficiencyPercent)}%</strong>
-              </div>
-              <div className="capacity-row">
-                <label htmlFor="capacity-select">Grave decorations</label>
-                <select
-                  id="capacity-select"
-                  className="inline-select"
-                  value={settings.capacity}
-                  onChange={(event) =>
-                    setSettings({
-                      ...settings,
-                      capacity: Number(event.target.value) as Capacity,
-                    })
-                  }
-                >
-                  {CAPACITY_OPTIONS.map((option) => (
-                    <option key={option.value} value={option.value}>
-                      {option.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
-            {isUpdating ? <span className="updating">Updating plan…</span> : null}
-          </section>
-        </div>
 
-        <div className="controls-grid">
-          <section className="simple-card parts-card">
-            <div className="card-heading">
-              <div>
-                <h2>Body parts</h2>
-                <p>Remove parts to update the corpse and the plan.</p>
+            <div
+              className={`summary-panel after-panel ${isUpdating ? 'is-updating' : ''}`}
+              aria-busy={isUpdating}
+            >
+              <div className="panel-heading">
+                <h2>
+                  After <span>(Optimized)</span>
+                </h2>
+                {plan?.steps.length ? <span className="best-use-stamp">Best use</span> : null}
               </div>
-              <button
-                type="button"
-                className="mini-button"
-                onClick={restoreAllParts}
-                disabled={removedParts.length === 0}
-              >
-                <RotateCcw /> Restore all
-              </button>
-            </div>
-            <div className="parts-grid">
-              {PART_ORDER.map((family) => (
-                <PartTile
-                  key={family}
-                  family={family}
-                  removed={removedParts.includes(family)}
-                  onRemove={() => removePart(family)}
-                  onRestore={() => restorePart(family)}
-                />
-              ))}
-            </div>
-            <p className="part-footnote">
-              <Info />
-              Heart, brain and intestines are variable. Their combined contribution is already
-              included in the skull counts you entered, so this quick planner does not remove them
-              individually. Changing the skull counts directly treats the corpse as having all parts
-              again.
-            </p>
-          </section>
-
-          <section className="simple-card injections-card">
-            <div className="card-heading">
-              <div>
-                <h2>Injections</h2>
-                <p>Off by default. Enable only the fluids you have.</p>
+              <div className="result-skulls">
+                <div className="result-skull red">
+                  <SkullIcon variant="red" size={55} label={skullLabel(finalRed, 'red')} />
+                  <strong>{finalRed}</strong>
+                </div>
+                <span className="result-divider" aria-hidden="true" />
+                <div className="result-skull">
+                  <SkullIcon variant="white" size={55} label={skullLabel(finalWhite, 'white')} />
+                  <strong>{finalWhite}</strong>
+                </div>
               </div>
-            </div>
-            <label className="master-toggle">
-              <input
-                type="checkbox"
-                checked={settings.injectionsEnabled}
-                onChange={(event) =>
-                  setSettings({ ...settings, injectionsEnabled: event.target.checked })
-                }
-              />
-              <span>Enable injections</span>
-            </label>
-            <p className="field-help">
-              {settings.injectionsEnabled
-                ? 'Each checked injection can be used once in the plan.'
-                : 'The plan currently uses only organ removal.'}
-            </p>
-            {settings.injectionsEnabled ? (
-              <div className="injection-grid">
-                {INJECTIONS.map((injection) => (
-                  <label className="injection-option" key={injection.id}>
-                    <input
-                      type="checkbox"
-                      checked={settings.available[injection.id]}
-                      onChange={(event) =>
-                        setSettings({
-                          ...settings,
-                          available: {
-                            ...settings.available,
-                            [injection.id]: event.target.checked,
-                          },
-                        })
-                      }
-                    />
-                    <span>{injection.name}</span>
-                    <small>
-                      {injection.red >= 0 ? '+' : ''}
-                      {injection.red}R / {injection.white >= 0 ? '+' : ''}
-                      {injection.white}W
-                    </small>
-                  </label>
-                ))}
-              </div>
-            ) : null}
-            {settings.injectionsEnabled ? (
-              <p className="field-help">
-                {selectedInjectionCount === 0
-                  ? 'No injection types are selected, so the plan uses organ removal only.'
-                  : 'Unchecked injections are never recommended.'}
+              <p className="after-status">
+                <span className={`status-dot ${planStatus === 'Optimal plan' ? 'proven' : ''}`} />
+                {planStatus}
+                {isUpdating ? <em>Updating…</em> : null}
               </p>
-            ) : null}
+            </div>
+
+            <div className="summary-panel forecast-panel">
+              <h2 className="sr-only">Optimization statistics</h2>
+              <div className="forecast-list">
+                <StatRow
+                  icon={<GraveArt size={29} />}
+                  label="Maximum grave rating"
+                  detail={`with ${settings.capacity} decoration slots`}
+                  value={`${maxGrave > 0 ? '+' : ''}${maxGrave}`}
+                  tone={maxGrave > 0 ? 'positive' : 'neutral'}
+                />
+                <StatRow
+                  icon={<ZombieArt size={29} />}
+                  label="Zombie efficiency"
+                  value={`${roundHalfEven(zombie.efficiencyPercent)}%`}
+                  tone={zombie.efficiencyPercent > 0 ? 'positive' : 'neutral'}
+                />
+                <StatRow
+                  icon={<SkullIcon variant="white" size={27} />}
+                  label="White skulls gained"
+                  value={`${whiteGain >= 0 ? '+' : ''}${whiteGain}`}
+                  tone={whiteGain > 0 ? 'positive' : whiteGain < 0 ? 'negative' : 'neutral'}
+                />
+                <StatRow
+                  icon={<InjectionArt id="restore" size={27} />}
+                  label="Injections used"
+                  value={`${injections}`}
+                  tone="neutral"
+                />
+              </div>
+            </div>
           </section>
-        </div>
 
-        <section className="simple-card plan-card">
-          <div className="plan-heading">
-            <div>
-              <h2>Recommended preparation</h2>
-              <p>{planModeText}</p>
-            </div>
-            <span className="step-count">
-              {steps.length} {steps.length === 1 ? 'step' : 'steps'}
-            </span>
-          </div>
+          <p className="sr-only" aria-live="polite">
+            {`${planStatus}. ${steps.length} ${steps.length === 1 ? 'step' : 'steps'}. ${finalRed} red and ${finalWhite} white skulls.`}
+          </p>
 
-          {computation.error ? (
-            <div className="empty-plan">
-              <Info />
-              <p>{computation.error}</p>
-            </div>
-          ) : steps.length === 0 ? (
-            <div className="empty-plan">
-              <Check />
-              <div>
-                <strong>No preparation needed.</strong>
-                <p>
-                  With the current parts and injection settings, this corpse is already as useful as
-                  it can be.
+          <div className="workspace">
+            <section className="ledger-panel setup-panel" aria-labelledby="setup-title">
+              <SectionBar id="setup-title" meta={`${allowedCount} of ${PART_ORDER.length} allowed`}>
+                Corpse Setup
+              </SectionBar>
+              <div className="section-body">
+                <div className="subsection">
+                  <div className="subhead">
+                    <div className="subhead-title">
+                      <InjectionArt id="glue" size={27} />
+                      <h3>
+                        Injections <span>(embalming)</span>
+                      </h3>
+                    </div>
+                    <label className="master-toggle">
+                      <input
+                        type="checkbox"
+                        checked={settings.injectionsEnabled}
+                        onChange={(event) =>
+                          setSettings({ ...settings, injectionsEnabled: event.target.checked })
+                        }
+                      />
+                      <span className="master-box" aria-hidden="true">
+                        {settings.injectionsEnabled ? <Check /> : null}
+                      </span>
+                      <span>Enable injections</span>
+                    </label>
+                  </div>
+                  <div
+                    className={`injection-grid ${settings.injectionsEnabled ? '' : 'is-locked'}`}
+                    aria-disabled={!settings.injectionsEnabled}
+                  >
+                    {INJECTIONS.map((injection) => {
+                      const injectionOn =
+                        settings.injectionsEnabled && settings.available[injection.id]
+                      return (
+                        <label
+                          className={`injection-option ${injectionOn ? 'is-on' : ''}`}
+                          key={injection.id}
+                          title={injection.description}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={injectionOn}
+                            disabled={!settings.injectionsEnabled}
+                            onChange={(event) =>
+                              setSettings({
+                                ...settings,
+                                available: {
+                                  ...settings.available,
+                                  [injection.id]: event.target.checked,
+                                },
+                              })
+                            }
+                            aria-label={`${injection.name} injection`}
+                          />
+                          <span className="injection-check" aria-hidden="true">
+                            {injectionOn ? <Check /> : null}
+                          </span>
+                          <InjectionArt id={injection.id} size={23} />
+                          <span className="injection-name">{injection.name}</span>
+                          <small>{injectionEffectLabel(injection)}</small>
+                        </label>
+                      )
+                    })}
+                  </div>
+                  <p className="subsection-note">
+                    {settings.injectionsEnabled
+                      ? 'A checked fluid is available to the planner. It is only used when it improves the corpse.'
+                      : 'Injections are off. The plan uses body-part removal only.'}
+                  </p>
+                </div>
+
+                <div className="subsection-rule" aria-hidden="true" />
+
+                <div className="subsection parts-subsection">
+                  <div className="subhead">
+                    <div className="subhead-title">
+                      <PartArt family="fat" size={27} />
+                      <h3>
+                        Body Parts <span>(remove only, from a fresh corpse)</span>
+                      </h3>
+                    </div>
+                  </div>
+                  <div className="parts-head" aria-hidden="true">
+                    <span>Body part</span>
+                    <span className="effects-heading">Effect if removed</span>
+                    <span className="allow-heading">Allow</span>
+                  </div>
+                  <div className="parts-list">
+                    {PART_ORDER.map((family) => (
+                      <PartRow
+                        key={family}
+                        family={family}
+                        allowed={allowedRemovals.includes(family)}
+                        inPlan={plannedRemovals.has(family)}
+                        onToggle={() => toggleAllowedRemoval(family)}
+                      />
+                    ))}
+                  </div>
+                  <p className="subsection-note part-note">
+                    Checked parts are options, not actions already taken—the plan only removes a
+                    part when that improves the result. Heart, brain and intestines are variable and
+                    stay in place; their values are already included in the counts above.
+                  </p>
+                </div>
+              </div>
+            </section>
+
+            <section className="ledger-panel plan-panel" aria-labelledby="plan-title">
+              <SectionBar
+                id="plan-title"
+                meta={`${steps.length} ${steps.length === 1 ? 'step' : 'steps'}`}
+              >
+                Preparation Plan <span className="title-detail">(Ordered)</span>
+              </SectionBar>
+              <div className="section-body plan-body">
+                <div className="plan-summary">
+                  <span className={`plan-status ${computation.error ? 'error' : ''}`}>
+                    {planStatus}
+                  </span>
+                  <p>{planModeText}</p>
+                </div>
+
+                {computation.error ? (
+                  <div className="plan-empty">
+                    <AlertTriangle />
+                    <div>
+                      <h3>No plan available</h3>
+                      <p>{computation.error}</p>
+                    </div>
+                  </div>
+                ) : steps.length === 0 ? (
+                  <div className="plan-empty">
+                    <CheckSeal />
+                    <div>
+                      <h3>No preparation needed</h3>
+                      <p>
+                        With these parts and settings, the corpse is already as useful as this
+                        planner can make it.
+                      </p>
+                    </div>
+                  </div>
+                ) : (
+                  <ol className="steps-list">
+                    {steps.map((step, index) => (
+                      <li className="step-row" key={`${index}-${step.label}`}>
+                        <span className="step-diamond" aria-hidden="true">
+                          <span>{index + 1}</span>
+                        </span>
+                        <span className="step-icon">{actionArt(step.action)}</span>
+                        <span className="step-copy">
+                          <strong>{step.label}</strong>
+                          <small>{step.delta}</small>
+                        </span>
+                        <span
+                          className="step-after"
+                          aria-label={`After this step: ${skullLabel(step.red, 'red')}, ${skullLabel(step.white, 'white')}`}
+                        >
+                          <span>
+                            <SkullIcon variant="red" size={14} />
+                            {step.red}
+                          </span>
+                          <span>
+                            <SkullIcon variant="white" size={14} />
+                            {step.white}
+                          </span>
+                        </span>
+                      </li>
+                    ))}
+                  </ol>
+                )}
+
+                {!computation.error && steps.length > 0 ? (
+                  <div className="plan-tally">
+                    <span>{redRemoved} red removed</span>
+                    <i aria-hidden="true" />
+                    <span>{whiteGain >= 0 ? `+${whiteGain}` : whiteGain} white gained</span>
+                  </div>
+                ) : null}
+
+                <p className="plan-note">
+                  Steps are recommendations only. Nothing here changes your game.
                 </p>
               </div>
+            </section>
+          </div>
+        </main>
+
+        <footer className="ledger-actions">
+          <div className="decoration-control">
+            <GraveArt size={40} />
+            <div className="decoration-label">
+              <span>Grave decoration</span>
+              <small>For grave rating</small>
             </div>
-          ) : (
-            <ol className="steps-list">
-              {steps.map((step, index) => (
-                <li className="step-row" key={`${index}-${step.label}`}>
-                  <span className="step-number">{index + 1}</span>
-                  <span className="step-name">
-                    {step.label}
-                    <small>{step.delta}</small>
-                  </span>
-                  <span className="step-skulls">
-                    <span>
-                      <SkullIcon variant="red" size={14} />
-                      {step.red}
-                    </span>
-                    <span>
-                      <SkullIcon variant="white" size={14} />
-                      {step.white}
-                    </span>
-                  </span>
-                </li>
+            <fieldset className="segmented">
+              <legend className="sr-only">Grave decoration capacity</legend>
+              {CAPACITY_OPTIONS.map((option) => (
+                <label
+                  className={`segment ${settings.capacity === option.value ? 'is-selected' : ''}`}
+                  key={option.value}
+                  title={`${option.full} — ${option.value} decoration slots`}
+                >
+                  <input
+                    type="radio"
+                    name="grave-capacity"
+                    value={option.value}
+                    checked={settings.capacity === option.value}
+                    onChange={() => selectCapacity(option.value)}
+                    aria-label={`${option.value}, ${option.full}`}
+                  />
+                  <span className="segment-number">{option.value}</span>
+                  <span className="segment-name">{option.short}</span>
+                </label>
               ))}
-            </ol>
-          )}
-
-          {!computation.error && steps.length > 0 ? (
-            <button
-              type="button"
-              className="button primary plan-button"
-              onClick={() => void copyPlan()}
-            >
-              {copied ? <Check /> : <Copy />}
-              {copied ? 'Plan copied' : 'Copy preparation plan'}
-            </button>
-          ) : null}
-          <p className="assumption">Recommendations only. Nothing here changes your game.</p>
-        </section>
-
-        <div className="summary-grid">
-          <div className="summary-card">
-            <strong>
-              {whiteGain >= 0 ? '+' : ''}
-              {whiteGain} <span>W</span>
-            </strong>
-            <p>White skulls gained</p>
+            </fieldset>
           </div>
-          <div className="summary-card">
-            <strong>{injections}</strong>
-            <p>{injections === 1 ? 'Injection' : 'Injections'}</p>
-          </div>
-          <div className="summary-card">
-            <strong>{redRemoved}</strong>
-            <p>Red skulls removed</p>
-          </div>
-        </div>
-
-        <footer className="simple-footer">
-          <span>Unofficial fan-made companion · Not affiliated with the game’s creators.</span>
-          <span>Your data stays in this browser.</span>
+          <button
+            type="button"
+            className={`copy-button ${copied ? 'is-copied' : ''}`}
+            onClick={() => void copyPlan()}
+            disabled={!plan}
+          >
+            {copied ? <Check /> : <ClipboardArt />}
+            <span>{copied ? 'Plan Copied' : 'Copy Plan'}</span>
+          </button>
+          <span className="sr-only" aria-live="polite">
+            {copied ? 'Plan copied to clipboard.' : ''}
+          </span>
         </footer>
-      </main>
+        <p className="ledger-fineprint">
+          Unofficial fan-made companion. Your data stays in this browser.
+        </p>
+      </article>
+      <p className="outside-credit">
+        Graveyard Keeper belongs to Lazy Bear Games and tinyBuild. This keeper’s ledger is an
+        unofficial field guide.
+      </p>
     </div>
   )
 }

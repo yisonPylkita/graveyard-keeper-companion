@@ -15,8 +15,8 @@
 | UI          | React 19                                            |
 | Build       | Vite 8                                              |
 | Language    | TypeScript 6 strict                                 |
-| Styling     | Original CSS; system sans-serif typography          |
-| Icons       | Lucide React plus original SVG skull art            |
+| Styling     | Original parchment/ledger CSS design system         |
+| Icons       | Original SVG skull, organ, potion and ledger art    |
 | Tests       | Vitest for the domain, Playwright for browser flows |
 | Persistence | `localStorage`                                      |
 | Offline     | Small service worker                                |
@@ -28,10 +28,13 @@ src/
   App.tsx                    renders the single corpse-processing page
   main.tsx                   React entry and service-worker registration
   simple/
-    SimpleCorpseApp.tsx      page, inputs, body parts, injections, plan presentation
-    simple.css               single-page visual system and responsive rules
+    SimpleCorpseApp.tsx      ledger page, inputs, body parts, injections, plan presentation
+    ledger-art.tsx           original church, organ, injection and ornament SVG art
+    simple.css               parchment ledger visual system and responsive rules
+    fonts/                   self-hosted Alegreya and Cinzel woff2 files
+    textures/                original parchment grain and ledger seal SVGs
   components/
-    SkullIcon.tsx            original SVG skull and brand mark
+    SkullIcon.tsx            original SVG skull art
   data/
     parts.ts                 body parts, injections, defaults, costs
     decorations.ts           decoration tiers and catalog
@@ -49,20 +52,20 @@ src/
 ## User flow
 
 1. Inputs start at 4 red / 5 white / 100% fresh.
-2. Changing a count, freshness, body-part state or injection availability updates state.
+2. Changing a count, freshness, removal permission or injection availability updates state.
 3. A deferred value keeps number typing responsive.
-4. `computePlan` builds a quick-mode corpse with the visible counts, current standard-part presence and current injection stock.
+4. `computePlan` builds a quick-mode corpse with the visible counts, the current removal permission list and current injection stock.
 5. Injections are off by default, so the first search uses organ removal only. Enabling the master switch supplies stock only for the individual injection types that are checked.
 6. The optimizer searches for the highest max grave rating using the selected decoration capacity.
 7. The page displays:
-   - editable current corpse,
-   - optimized red/white counts,
-   - max grave rating and zombie efficiency,
-   - body parts with quality effects and Remove/Restore controls,
+   - editable current corpse and freshness,
+   - optimized red/white counts and ledger forecast,
+   - body parts with removal effects and Allow controls,
+   - an In plan marker on parts the generated sequence removes,
    - inline injection controls,
    - ordered steps with per-step counts,
    - white gain, injections and red skulls removed,
-   - copy-plan action.
+   - decoration tier and copy-plan action.
 8. Inputs and state are saved to `localStorage` on change.
 
 The page computes synchronously with a small search budget. The standard case is 4,096 states and roughly 80ms locally, so no network or loading state is needed. A deferred render is used for typing smoothness.
@@ -83,7 +86,9 @@ Injection legality is checked against the state immediately before each step. Th
 
 ## Simple mode constraints
 
-- Full, unmodified corpse assumed.
+- Full, unmodified corpse assumed. Body-part controls are permissions, not physical removals applied to the input counts.
+- Each Allow control includes that part in the planner’s body representation. Unchecked parts are unavailable for extraction, and their contribution remains in the unresolved skull balance so it is never deducted twice.
+- No restore workflow exists. Changing a permission only changes future planning options.
 - `allowInsertions` is false; no temporary organ replacement loop in the simple UI.
 - Organ enhancement is not exposed; the UI always sends zero Sin Shards.
 - Injections are disabled by default. The UI passes zero stock for every injection until the master switch and individual injection checkboxes allow them.
@@ -92,7 +97,7 @@ Injection legality is checked against the state immediately before each step. Th
 
 ## State and persistence
 
-`localStorage` key: `gkc:simple-v1`.
+`localStorage` key: `gkc:keeper-ledger-v1`.
 
 Stored shape:
 
@@ -105,11 +110,11 @@ Stored shape:
     injectionsEnabled: boolean,
     available: Record<InjectionId, boolean>
   },
-  removedParts: OrganFamily[]
+  allowedRemovals: OrganFamily[]
 }
 ```
 
-Values are sanitised on load; invalid data falls back to defaults. Removing a body part changes the stored skull counts and part list; editing the counts directly resets the part list to all present. There is no import/export or multi-save UI.
+Values are sanitised on load; invalid data falls back to defaults. The permission list is stored in canonical body-part order. The entered skull counts stay intact regardless of which removal permissions are checked. There is no import/export or multi-save UI.
 
 ## Search and performance
 
@@ -122,12 +127,14 @@ Values are sanitised on load; invalid data falls back to defaults. Removing a bo
 
 ## Styling
 
-- Single column, large cards, muted forest/charcoal palette.
-- Responsive two-column cards on desktop, stacked on mobile.
-- All controls use native form elements for keyboard support.
-- Skull colors also have screen-reader labels; the plan uses text names and counts.
+- Keeper’s Ledger concept: aged wood surround, warm parchment, bronze rules, forest-green title bars and cream display lettering.
+- Self-hosted Alegreya for body text and Cinzel for headings.
+- Reusable parchment grain, corner flourishes and a faint ledger seal are original SVG/CSS assets, never a flattened mockup.
+- Responsive summary band: four-part desktop comparison, wrapped forecast on tablet, vertical ledger on mobile.
+- All controls use native form elements with visible focus states and overlaid labels for custom theming.
+- Skull colors also carry signs and screen-reader labels; the plan uses text names and counts.
 - No remote assets or fonts.
-- Reduced-motion preference disables transitions.
+- Reduced-motion preference disables transitions and the updating pulse.
 
 ## Deployment
 
@@ -139,5 +146,5 @@ Values are sanitised on load; invalid data falls back to defaults. Removing a bo
 ## Verification
 
 - 83 domain tests across grave scoring, freshness, signed arithmetic, autopsy, embalming, enhancement, zombies and optimization.
-- 14 Playwright runs covering the organ-only default, body-part removal/restoration, enabling/disabling injections, recalculations, persistence, clipboard, mobile layout and console errors.
+- 16 Playwright runs covering the organ-only default, permission-only body-part controls, enabling/disabling injections, recalculations, persistence, decoration ceilings, clipboard, narrow layouts and console errors.
 - Game implementation evidence is recorded in `docs/game-mechanics.md`.

@@ -2,7 +2,9 @@
 
 This repository is an unofficial fan-made companion and is not affiliated with Lazy Bear Games or tinyBuild.
 
-Graveyard Keeper, its name, mechanics, artwork, sprites, music and other game assets remain the property of their respective owners. No game assets are redistributed by this project. The skull illustrations and brand mark in `src/components/SkullIcon.tsx` and `public/favicon.svg` are original SVG art created for this project.
+Graveyard Keeper, its name, mechanics, artwork, sprites, music and other game assets remain the property of their respective owners. No game assets are redistributed by this project. The skull illustrations in `src/components/SkullIcon.tsx`, the ledger art in `src/simple/ledger-art.tsx`, the parchment and wood textures, `src/simple/textures/ledger-seal.svg` and `public/favicon.svg` are original SVG art created for this project.
+
+The interface self-hosts **Alegreya** and **Cinzel** from the Google Fonts project. Both families are licensed under the SIL Open Font License 1.1. License texts are included at `docs/licenses/OFL-Alegreya.txt` and `docs/licenses/OFL-Cinzel.txt`.
 
 The MIT license in `LICENSE` applies only to original source code and original art in this repository. It does not grant rights to third-party game assets, names or trademarks.
 

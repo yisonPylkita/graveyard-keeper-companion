@@ -1,4 +1,4 @@
-const CACHE = 'graveyard-keeper-companion-v1'
+const CACHE = 'graveyard-keeper-companion-v2'
 const SHELL = ['./', './index.html']
 
 self.addEventListener('install', (event) => {
