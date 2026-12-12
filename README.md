@@ -123,4 +123,4 @@ New mechanics should come with a source, a confidence note in `docs/game-mechani
 
 ## License
 
-Original code and original SVG art are released under the MIT License. Graveyard Keeper and its assets belong to their respective owners. This is an unofficial fan-made companion and is not affiliated with Lazy Bear Games or tinyBuild.
+Original code and original SVG art are released under the MIT License. Graveyard Keeper and its assets belong to their respective owners. See [`NOTICE.md`](NOTICE.md). This is an unofficial fan-made companion and is not affiliated with Lazy Bear Games or tinyBuild.
